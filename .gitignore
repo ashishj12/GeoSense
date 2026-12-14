@@ -8,3 +8,9 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
+.local/
+node_modules/
+frontend/dist/
+.env
+.coverage
+.ruff_cache/

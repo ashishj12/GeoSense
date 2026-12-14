@@ -1,0 +1,149 @@
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+from jsonschema import ValidationError
+from shapely.geometry import LineString
+
+from geosense import main, review, river
+from geosense.artifacts import atomic
+from geosense.domain import resolve, validators
+from geosense.provider import Grid, evidence
+
+
+def source(stamp):
+    return evidence(
+        "Test only",
+        "Unit tests",
+        stamp,
+        stamp,
+        ["inspection"],
+        "review",
+        "test",
+        "test",
+    )
+
+
+def test_local_ref():
+    valid = source("2019-05-01")
+    validators["evidence"].validate(valid)
+    with pytest.raises(ValidationError):
+        validators["evidence"].validate(dict(valid, capture_date="2019-02-30"))
+    with pytest.raises(ValidationError):
+        validators["evidence"].validate(dict(valid, unexpected=1))
+    for row in map(
+        json.loads,
+        Path("outputs/answers.jsonl").read_text(encoding="utf8").splitlines(),
+    ):
+        validators["answer"].validate(row)
+        with pytest.raises(ValidationError):
+            validators["answer"].validate(dict(row, evidence=[{}]))
+
+
+def test_dated_sources(tmp_path, monkeypatch):
+    file = tmp_path / "inventory.geojson"
+    monkeypatch.setattr(review, "INVENTORY", file)
+    monkeypatch.setattr(main, "root", tmp_path)
+    monkeypatch.setenv("OFFLINE", "1")
+    features = []
+
+    def observation(state, day):
+        features.append(
+            {
+                "type": "Feature",
+                "geometry": {"type": "Point", "coordinates": [11, 40]},
+                "properties": {
+                    "object_id": "unit",
+                    "reviewed": True,
+                    "category": "presence",
+                    "evidence": source(day),
+                    "state": state,
+                },
+            }
+        )
+        atomic(
+            file,
+            json.dumps({"type": "FeatureCollection", "features": features}).encode(),
+        )
+
+    observation("Present", "2019-06-02")
+    observation("Absent", "2021-02-12")
+    c = TestClient(main.app)
+    q = {"location": [40, 11], "question": "Has a structure disappeared since 2020?"}
+    answer = c.post("/ask", json=q).json()
+    assert answer["values"]["presence"]["status"] == "Absent"
+    assert answer["values"]["presence"]["window"]["earliest"] == "2019-06-02"
+    observation("Present", "2021-02-12")
+    answer = c.post("/ask", json=q).json()
+    assert (
+        answer["needs_review"] and answer["values"]["presence"]["status"] == "Uncertain"
+    )
+    assert any("Conflicting" in s for s in answer["caveats"])
+
+
+def test_river_review_rules():
+    window = {"earliest": "2019-08-31", "latest": "2020-05-01"}
+    result = {
+        "upstream_downstream_measurements": {
+            "water_path": {"before": False, "after": True}
+        },
+        "values": {"water": {}, "flood": {}},
+        "periods": {"before": {"end": "2018-01-01"}, "after": {"start": "2021-01-01"}},
+        "caveats": [],
+    }
+    assert review.river_decision("Absent", window, result, True, False) == "Absent"
+    for hydro, sparse in [(False, False), (True, True)]:
+        assert (
+            review.river_decision("Absent", window, result, hydro, sparse)
+            == "Uncertain"
+        )
+    assert review.river_decision("Absent", {}, result, True, False) == "Uncertain"
+    result["upstream_downstream_measurements"] = {}
+    assert review.river_decision("Absent", window, result, True, False) == "Uncertain"
+
+
+def test_channel():
+    s = resolve({"location": [45, 1], "question": "water?"}, None)
+    grid = Grid(s, 20)
+    x, y = grid.area.centroid.coords[0]
+    reaches = {
+        side: LineString([(x, y), (x + sign * 320, y)])
+        for side, sign in [("upstream", -1), ("downstream", 1)]
+    }
+    ones = np.ones(grid.shape)
+    water = ones.copy()
+    water[:, 23:27] = 0.1
+
+    def obs(g):
+        return [({"g": g, "s": 0.5 * ones}, [source("2020-01-01")])]
+
+    result = {"upstream_downstream_measurements": {}}
+    river.zonal(result, reaches, "water", grid, [obs(water), obs(ones)])
+    link = result["upstream_downstream_measurements"]["water_path"]
+    assert link["after"] and not link["before"]
+    assert (
+        result["upstream_downstream_measurements"]["upstream"]["water"]["difference"]
+        > 0
+    )
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What about this 2 m wide dam?",
+        "Is there water since 2100?",
+        "Water in 1900 and 1920?",
+        "Was a weir removed since 2020?",
+    ],
+)
+def test_insufficient(monkeypatch, tmp_path, question):
+    monkeypatch.setenv("OFFLINE", "1")
+    monkeypatch.setattr(main, "root", tmp_path)
+    r = (
+        TestClient(main.app)
+        .post("/ask", json={"question": question, "location": [34, 22]})
+        .json()
+    )
+    assert not r["evidence"] and not r["values"] and r["needs_review"] and r["caveats"]

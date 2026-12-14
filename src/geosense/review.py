@@ -1,5 +1,3 @@
-"""Optional independently reviewed feature observations, keyed spatially."""
-
 from pathlib import Path
 
 from shapely.geometry import shape

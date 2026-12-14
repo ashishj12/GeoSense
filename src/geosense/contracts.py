@@ -1,5 +1,3 @@
-"""Local schema registry, input validation and stable content identifiers."""
-
 import hashlib
 import json
 from pathlib import Path

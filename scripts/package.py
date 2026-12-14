@@ -1,4 +1,3 @@
-"""Build from committed paths, verify checksums and extract into a fresh directory."""
 
 import hashlib
 import os

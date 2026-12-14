@@ -1,6 +1,3 @@
-"""Present measurements without rounding the underlying machine-readable result."""
-
-
 def describe(result: dict, language: str) -> str:
     values = result["values"]
     periods = result["periods"]

@@ -1,4 +1,3 @@
-"""Report package metadata from the two pinned ecosystems."""
 
 import json
 from collections import defaultdict

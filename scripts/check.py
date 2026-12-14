@@ -1,5 +1,3 @@
-"""Run the same offline checks locally and in CI from a prepared checkout."""
-
 import os
 import subprocess
 import sys

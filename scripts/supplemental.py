@@ -1,4 +1,3 @@
-"""Optional live integration checks. Locations are inputs only, without truth labels."""
 
 from time import monotonic
 

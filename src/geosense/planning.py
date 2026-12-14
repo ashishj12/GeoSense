@@ -1,5 +1,3 @@
-"""Translate the question into a repeatable analysis plan before fetching any data."""
-
 import re
 from datetime import UTC, date, datetime, timedelta
 from typing import NamedTuple

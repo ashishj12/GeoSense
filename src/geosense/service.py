@@ -1,5 +1,3 @@
-"""Coordinate one request, keeping unavailable sensors independent."""
-
 import logging
 import re
 from concurrent.futures import ThreadPoolExecutor

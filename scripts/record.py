@@ -1,4 +1,3 @@
-"""Record only the local application and its health endpoint in an isolated browser."""
 
 from pathlib import Path
 

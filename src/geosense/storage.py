@@ -1,5 +1,3 @@
-"""Persist registered sites and latest answers separately from the expiring cache."""
-
 import json
 import sqlite3
 import time

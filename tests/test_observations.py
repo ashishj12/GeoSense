@@ -1,4 +1,3 @@
-"""Boundary tests for provider selection and physical units."""
 
 from unittest.mock import Mock
 

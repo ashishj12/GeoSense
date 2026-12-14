@@ -1,4 +1,3 @@
-"""Generate the method note from the implemented workflow."""
 
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.utils import simpleSplit

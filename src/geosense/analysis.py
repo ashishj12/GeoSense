@@ -1,5 +1,3 @@
-"""Calculate change only on pixels supported in both periods."""
-
 import warnings
 
 import numpy as np

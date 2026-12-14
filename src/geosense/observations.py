@@ -1,5 +1,3 @@
-"""Match season and orbit, then combine adjacent tiles for each acquisition day."""
-
 import logging
 import os
 from collections import defaultdict

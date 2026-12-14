@@ -22,7 +22,8 @@ from rasterio.vrt import WarpedVRT
 from shapely.errors import ShapelyError
 from shapely.geometry import mapping, shape
 
-from .domain import digest, project, validators
+from .contracts import digest, validators
+from .geometry import project
 
 PC = "https://planetarycomputer.microsoft.com"
 OSM = "https://overpass-api.de/api/interpreter"

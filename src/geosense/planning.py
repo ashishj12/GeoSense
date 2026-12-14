@@ -1,0 +1,114 @@
+"""Translate the question into a repeatable analysis plan before fetching any data."""
+import re
+from datetime import UTC, date, datetime, timedelta
+from typing import NamedTuple
+
+from .contracts import require
+
+
+class AnalysisPlan(NamedTuple):
+    kind: str
+    indicators: list[str]
+    periods: dict
+    language: str
+
+def period(interval):
+    if isinstance(interval, int) or re.fullmatch(r"\d{4}", str(interval)):
+        interval = [f"{interval}-01-01", f"{interval}-12-31"]
+    if isinstance(interval, str) and re.fullmatch(r"\d{4}-\d\d-\d\d", interval):
+        interval = [interval, interval]
+    if isinstance(interval, str):
+        interval = re.split(r"\s*(?:/|\.\.| to |,)\s*", interval)
+    if isinstance(interval, dict):
+        interval = [interval["start"], interval["end"]]
+    require(
+        all(isinstance(d, str) and re.fullmatch(r"\d{4}-\d\d-\d\d", d) for d in interval),
+        "Use an ISO date range or a year",
+    )
+    require(
+        len(interval) == 2 and date.fromisoformat(interval[0]) <= date.fromisoformat(interval[1]),
+        "Invalid date range",
+    )
+    return {"start": interval[0], "end": interval[1]}
+
+
+INDICATOR_PATTERNS = {
+    "water": r"water|lake|reservoir|mndwi|agua",
+    "vegetation": "veget|ndvi|forest|green",
+    "built": r"built|ndbi|bare|urban",
+    "burn": "burn|fire|nbr",
+    "turbidity": "turbi|ndti",
+    "chlorophyll": "chlor|ndci",
+    "flood": "flood|inund",
+}
+
+
+def plan(request: dict, site: dict, today: date | None = None) -> AnalysisPlan:
+    today = today or datetime.now(UTC).date()
+    text = request["question"].lower()
+    river = bool(
+        re.search(
+            r"\b(?:barrier|weir|dam|upstream|downstream|presa|river removal|connected reach)\w*",
+            text,
+        )
+    )
+    targets = request.get("indicators") or [text]
+    indicators = [
+        indicator for indicator, pattern in INDICATOR_PATTERNS.items() if any(re.search(pattern, target.lower()) for target in targets)
+    ]
+    if not indicators and re.search(r"no (?:meaningful )?change|what (?:has )?changed", text):
+        indicators = ["water", "vegetation", "built"]
+    if river:
+        indicators = list(dict.fromkeys(indicators + ["water", "flood"]))
+    structure = bool(re.search("structure|disappear|still present|appeared", text))
+    if river:
+        kind = "river_barrier_removal"
+    elif structure:
+        kind = "presence"
+    elif indicators:
+        kind = "change"
+    else:
+        kind = "unsupported"
+    language = request.get(
+        "language", "es" if re.search("agua|spanish|español", text) else "en"
+    ).lower()
+    require(re.fullmatch("[a-z]{2,8}(-[a-z0-9]{1,8})*", language), "Invalid language tag")
+    periods = comparison_periods(request, site, text, today)
+    return AnalysisPlan(kind, indicators, periods, language)
+
+
+def comparison_periods(request: dict, site: dict, text: str, today: date) -> dict:
+    """Use explicit dates first, then the requested event or relative interval."""
+    last = min(
+        today.year - 1,
+        int((site.get("available_period") or {}).get("end", str(today.year))[:4]),
+    )
+    years = [int(y) for y in re.findall(r"\b(?:19|20)\d{2}\b(?!\s*(?:m|km)\b)", text)]
+    dates = re.findall(r"\b\d{4}-\d\d-\d\d\b", text)
+    event = request.get("event_date") or (dates[0] if len(dates) == 1 else None)
+    relative = re.search(r"last (\d+) years", text)
+    start = last - int(relative[1]) if relative else last - 1
+    end = last
+    if len(years) >= 2:
+        start, end = years[0], years[-1]
+    elif years:
+        start = years[0] if "after" in text else years[0] - 1
+    if len(dates) == 4:
+        start, end = dates[:2], dates[2:]
+    elif len(dates) == 2:
+        start, end = dates
+    elif "period_after" in request and "period_before" not in request and not years:
+        start = int(period(request["period_after"])["start"][:4]) - 1
+    if event:
+        year = date.fromisoformat(event[:10]).year
+        start, end = year - 1, year + 1
+    if re.search(r"\b(latest|today|current|now)\b", text) and not event:
+        end = [str(today - timedelta(days=45)), str(today)]
+        start = [str(date.fromisoformat(pattern) - timedelta(days=365)) for pattern in end]
+    periods = {
+        "before": period(request.get("period_before", start)),
+        "after": period(request.get("period_after", end)),
+    }
+    if event:
+        periods["event_date"] = event
+    return periods

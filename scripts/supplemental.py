@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from shapely.geometry import LineString, shape
 from shapely.ops import nearest_points
 
-from geosense.domain import project, resolve
+from geosense.geometry import project, resolve
 from geosense.main import app
 from geosense.provider import Provider
 from geosense.river import waterways

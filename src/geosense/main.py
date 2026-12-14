@@ -4,9 +4,7 @@ import os
 import re
 import sqlite3
 import threading
-import time
 import uuid
-from contextlib import closing
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -14,7 +12,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from .domain import digest, plan, resolve, schemas, sites, validators
+from . import storage
+from .contracts import digest, schemas, sites, validators
+from .geometry import resolve
+from .planning import plan
 from .provider import SOURCE_ERRORS
 from .service import analyse
 
@@ -24,42 +25,8 @@ slots = threading.BoundedSemaphore(2)
 locks = [threading.Lock() for _ in range(32)]
 
 
-def db():
-    root.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(root / "geosense.sqlite", timeout=5)
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute(
-        "CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, body TEXT, created REAL)"
-    )
-    return conn
-
-
-def get(key, ttl=None):
-    with closing(db()) as conn, conn:
-        row = conn.execute(
-            "SELECT body,created FROM records WHERE id=?", (key,)
-        ).fetchone()
-        if row and (ttl is None or time.time() - row[1] < ttl):
-            return json.loads(row[0])
-
-
-def put(key, obj):
-    with closing(db()) as conn, conn:
-        conn.execute(
-            "INSERT OR REPLACE INTO records VALUES(?,?,?)",
-            (key, json.dumps(obj, allow_nan=False), time.time()),
-        )
-        conn.execute(
-            "DELETE FROM records WHERE id IN (SELECT id FROM records WHERE id LIKE 'cache:%' ORDER BY created DESC LIMIT -1 OFFSET 128)"
-        )
-        conn.execute(
-            "DELETE FROM records WHERE id LIKE 'cache:%' AND created<?",
-            (time.time() - 3600,),
-        )
-
-
 def lookup(sid):
-    return get("site:" + sid)
+    return storage.get(root, "site:" + sid)
 
 
 @app.middleware("http")
@@ -113,7 +80,7 @@ def prepare(q):
         raise HTTPException(
             422, "Check coordinates, zones and ISO date ranges"
         ) from None
-    put("site:" + s["site_id"], s)
+    storage.put(root,"site:" + s["site_id"], s)
     return s, options
 
 
@@ -147,7 +114,7 @@ def run(q):
             ]
         )
         with locks[int(key[-2:], 16) % len(locks)]:
-            result = get(key, 900)
+            result = storage.get(root,key,900)
             if not result:
                 result = analyse(s, *options, q["question"], root)
                 fresh = True
@@ -164,8 +131,8 @@ def run(q):
                 and result["values"]
                 and not result["needs_review"]
             ):
-                put(key, result)
-            put("latest:" + sid, result)
+                storage.put(root,key,result)
+            storage.put(root,"latest:" + sid, result)
             return JSONResponse(result, headers={"X-Site-ID": sid})
     finally:
         slots.release()
@@ -192,7 +159,7 @@ async def ask(request: Request):
 def latest(sid):
     if sid not in sites and not lookup(sid):
         raise HTTPException(404, "Unknown site")
-    return get("latest:" + sid) or {}
+    return storage.get(root, "latest:" + sid) or {}
 
 
 @app.get("/sites/{sid}/indicators")

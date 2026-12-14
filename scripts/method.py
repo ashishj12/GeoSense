@@ -4,7 +4,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.utils import simpleSplit
 from reportlab.pdfgen.canvas import Canvas
 
-pdf = Canvas("method-note.pdf", pagesize=A4)
+pdf = Canvas("submission/method-note.pdf", pagesize=A4)
 pdf.setTitle("GeoSense | Satellite change analysis")
 ink = "#192B30"
 teal = "#17665D"

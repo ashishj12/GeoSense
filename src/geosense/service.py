@@ -158,7 +158,7 @@ def analyse(site, kind, keys, periods, lang, text, root, provider=Provider):
                         if site["zones"]:
                             from shapely.geometry import shape
 
-                            from .domain import project
+                            from .geometry import project
 
                             row["zones"] = {}
                             for zone in site["zones"]:

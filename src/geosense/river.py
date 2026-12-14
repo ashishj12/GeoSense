@@ -8,7 +8,8 @@ from shapely.geometry import LineString, Point, mapping
 from shapely.ops import substring
 
 from .analysis import measure, mosaic
-from .domain import project, validators
+from .contracts import validators
+from .geometry import project
 from .provider import DEM, OSM, SOURCE_ERRORS, Grid, Missing, evidence
 
 

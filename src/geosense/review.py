@@ -4,7 +4,8 @@ from pathlib import Path
 
 from shapely.geometry import shape
 
-from .domain import project, read, validators
+from .contracts import read, validators
+from .geometry import project
 from .river import transition
 
 INVENTORY = Path("data/reviewed_observations.geojson")

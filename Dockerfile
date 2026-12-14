@@ -9,8 +9,8 @@ FROM cgr.dev/chainguard/wolfi-base:latest@sha256:bfabb3bc945076de490603cd5bd0592
 RUN apk upgrade --no-cache && apk add --no-cache python-3.12 py3.12-pip libstdc++ expat sqlite-libs && mkdir /store && chown 65532:65532 /store
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/src:/app/dependencies OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 CACHE_DIR=/store
 WORKDIR /app
-COPY runtime.lock .
-RUN python3.12 -m pip install --only-binary=:all: --no-cache-dir --target=/app/dependencies -r runtime.lock && python3.12 -m pip check
+COPY requirements/runtime.txt .
+RUN python3.12 -m pip install --only-binary=:all: --no-cache-dir --target=/app/dependencies -r runtime.txt && python3.12 -m pip check
 COPY src/ src/
 COPY schemas/ schemas/
 COPY data/ data/

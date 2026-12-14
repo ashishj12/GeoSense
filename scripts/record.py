@@ -68,5 +68,5 @@ with sync_playwright() as pw:
     )
     pause(7)
     ctx.close()
-    video.save_as(Path("demo.webm"))
+    video.save_as(Path("submission/demo.webm"))
     browser.close()

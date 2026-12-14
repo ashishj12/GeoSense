@@ -13,7 +13,8 @@ fallback = {
     "scipy": "BSD-3-Clause plus bundled notices",
     "reportlab": "BSD (see license.txt)",
 }
-for spec in Path("requirements.lock").read_text().splitlines():
+for spec in [*Path("requirements/runtime.txt").read_text().splitlines(), *Path("requirements/dev.txt").read_text().splitlines()]:
+    if spec.startswith("-r "):continue
     name, version = spec.split("==")
     d = distribution(name)
     if version != d.version:
@@ -31,7 +32,7 @@ for path, pkg in json.loads(Path("frontend/package-lock.json").read_text())[
     entries["npm", pkg.get("license")].append(
         path.split("node_modules/")[-1] + "@" + pkg["version"]
     )
-with Path("LIBRARIES.md").open("w", encoding="utf8") as f:
+with Path("docs/LIBRARIES.md").open("w", encoding="utf8") as f:
     print(
         "# Package licences\n\nFrom distribution metadata, including test, build and platform-specific dependencies. See upstream distributions for notices covering bundled components.\n",
         file=f,

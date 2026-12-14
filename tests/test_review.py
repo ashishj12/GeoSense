@@ -9,7 +9,8 @@ from shapely.geometry import LineString
 
 from geosense import main, review, river
 from geosense.artifacts import atomic
-from geosense.domain import resolve, validators
+from geosense.geometry import resolve
+from geosense.contracts import validators
 from geosense.provider import Grid, evidence
 
 

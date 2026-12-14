@@ -11,7 +11,9 @@ from shapely.geometry import LineString, Point, shape
 from geosense import main
 from geosense.analysis import Missing, classify, measure, nd, radar, windows
 from geosense.artifacts import write
-from geosense.domain import geometry, plan, project, resolve, validators
+from geosense.geometry import geometry, project, resolve
+from geosense.planning import plan
+from geosense.contracts import validators
 from geosense.provider import LS, S2, Grid, check_asset, quality, scaled
 from geosense.river import trace, transition
 

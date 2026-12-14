@@ -1,17 +1,88 @@
 import argparse
 import hashlib
+import io
 import json
 import time
 from pathlib import Path
 
+import numpy as np
+import rasterio
 from fastapi.testclient import TestClient
+from PIL import Image
+from shapely.geometry import shape
 
 from geosense.artifacts import atomic
 from geosense.contracts import validators
 from geosense.main import app
 
 
-def verify(rows):
+def verify_layers(directory, measurement):
+    """Reconcile each delivered raster with the reported change and its supporting files."""
+    paths = measurement["artifacts"]
+    files = {}
+    required = {"before", "after", "change", "polygons", "metadata"}
+    if "source_display" in measurement:
+        required.update(["signal_before", "signal_after"])
+    if set(paths) != required:
+        raise ValueError("Unexpected or missing artifacts")
+    for kind in required:
+        name = paths[kind]
+        if Path(name).name != name:
+            raise ValueError("Invalid artifact path")
+        raw = (directory / name).read_bytes()
+        if hashlib.sha256(raw).hexdigest() != Path(name).stem:
+            raise ValueError("Corrupt artifact")
+        files[kind] = raw
+    with rasterio.open(directory / paths["change"]) as raster:
+        if (
+            raster.tags(ns="IMAGE_STRUCTURE").get("LAYOUT") != "COG"
+            or not raster.crs
+            or not raster.crs.is_projected
+            or raster.nodata != -9999
+        ):
+            raise ValueError("Invalid COG")
+        values = raster.read(1, masked=True)
+        pixel_ha = abs(raster.transform.determinant) / 10000
+        expected = (
+            values.sum(dtype=np.float64) * pixel_ha
+            if measurement["unit"] == "ha"
+            else values.mean(dtype=np.float64)
+        )
+        if not values.count() or not np.isclose(expected, measurement["difference"], atol=1e-6):
+            raise ValueError("Raster disagrees with measurement")
+        for key in (name for name in files if name.endswith(("before", "after"))):
+            with Image.open(io.BytesIO(files[key])) as chip:
+                if (
+                    chip.format != "PNG"
+                    or chip.size != (raster.width, raster.height)
+                    or not np.array_equal(
+                        np.array(chip.getchannel("A")) > 0, ~np.ma.getmaskarray(values)
+                    )
+                ):
+                    raise ValueError("Chip has different coverage")
+    metadata = json.loads(files["metadata"])
+    if (
+        metadata["sha256_files"]
+        != {key: name for key, name in paths.items() if key != "metadata"}
+        or metadata["measurement"]["evidence_ids"] != measurement["evidence_ids"]
+    ):
+        raise ValueError("Sidecar mismatch")
+    polygons = json.loads(files["polygons"])
+    if polygons["type"] != "FeatureCollection" or any(
+        not shape(feature["geometry"]).is_valid for feature in polygons["features"]
+    ):
+        raise ValueError("Invalid change polygons")
+    for sign, label in ((1, "gain"), (-1, "loss")):
+        hectares = sum(
+            feature["properties"]["ha"]
+            for feature in polygons["features"]
+            if feature["properties"]["direction"] == label
+        )
+        if not np.isclose(hectares, (values * sign > 0).sum() * pixel_ha):
+            raise ValueError("Polygon area mismatch")
+
+
+def verify(rows, directory=Path("outputs")):
     questions = [
         json.loads(line)
         for line in Path("data/development_questions.jsonl")
@@ -22,40 +93,55 @@ def verify(rows):
     ids = [r["question_id"] for r in rows]
     if len(ids) != len(set(ids)) or sorted(ids) != sorted(q["question_id"] for q in questions):
         raise ValueError("Question coverage")
+    by_id = {question["question_id"]: question for question in questions}
     for row in rows:
+        if row["question"] != by_id[row["question_id"]]["question"]:
+            raise ValueError("Wrong question text")
         validators["answer"].validate(row)
         refs = {e["evidence_id"] for e in row["evidence"]}
+        if len(refs) != len(row["evidence"]):
+            raise ValueError("Duplicate evidence ID")
         for m in row["values"].values():
             if "before" not in m:
                 continue
             if not m["evidence_ids"] or not set(m["evidence_ids"]) <= refs:
                 raise ValueError("Unlinked measurement")
-            for f in m["artifacts"].values():
+            for role, dates, count in zip(
+                ("before", "after"), m["dates"], m["scene_count"], strict=True
+            ):
+                linked = {
+                    ref["capture_date"][:10]
+                    for ref in row["evidence"]
+                    if ref["role"] == role and ref["evidence_id"] in m["evidence_ids"]
+                }
+                period = row["periods"][role]
                 if (
-                    hashlib.sha256((Path("outputs") / f).read_bytes()).hexdigest()
-                    != f.split(".")[0]
+                    sorted(linked) != dates
+                    or len(linked) != count
+                    or not all(period["start"] <= day <= period["end"] for day in dates)
                 ):
-                    raise ValueError("Corrupt output")
+                    raise ValueError("Untraceable acquisition date")
+            verify_layers(directory, m)
 
 
-def verify_outputs():
+def verify_outputs(directory=Path("outputs")):
     rows = [
         json.loads(line)
-        for line in Path("outputs/answers.jsonl").read_text(encoding="utf8").splitlines()
+        for line in (directory / "answers.jsonl").read_text(encoding="utf8").splitlines()
     ]
-    verify(rows)
+    verify(rows, directory)
     refs = {e["evidence_id"]: e for row in rows for e in row["evidence"]}
     if refs != {
         e["evidence_id"]: e
         for e in map(
             json.loads,
-            Path("outputs/evidence.jsonl").read_text(encoding="utf8").splitlines(),
+            (directory / "evidence.jsonl").read_text(encoding="utf8").splitlines(),
         )
     }:
         raise ValueError("Evidence mismatch")
 
 
-def refresh():
+def refresh(directory):
     client = TestClient(app)
     rows = []
     ev = {}
@@ -82,11 +168,11 @@ def refresh():
             for name in m.get("artifacts", {}).values():
                 res = client.get("/artifacts/" + name)
                 res.raise_for_status()
-                atomic(Path("outputs") / name, res.content)
-    verify(rows)
+                atomic(directory / name, res.content)
+    verify(rows, directory)
     for key, entries in [("answers", rows), ("evidence", ev.values())]:
         atomic(
-            Path("outputs") / (key + ".jsonl"),
+            directory / (key + ".jsonl"),
             "".join(json.dumps(r, allow_nan=False) + "\n" for r in entries).encode(),
         )
 
@@ -98,7 +184,9 @@ if __name__ == "__main__":
     parser.add_argument(
         "--refresh", action="store_true", help="Replace the saved runs with live API responses"
     )
-    if parser.parse_args().refresh:
-        refresh()
-    verify_outputs()
+    parser.add_argument("--directory", type=Path, default=Path("outputs"))
+    args = parser.parse_args()
+    if args.refresh:
+        refresh(args.directory)
+    verify_outputs(args.directory)
     print("Validated question coverage, schemas, evidence links and file hashes.")

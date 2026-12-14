@@ -1,0 +1,6 @@
+# Keep binary deliverables and content-addressed files byte-identical across platforms.
+*.pdf binary
+*.webm binary
+*.tif binary
+*.png binary
+outputs/* -text

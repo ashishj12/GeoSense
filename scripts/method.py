@@ -104,7 +104,7 @@ page(
         ),
         (
             "Directed reaches",
-            "Clip river lines to the area interior and sample Copernicus DEM at their endpoints. Orient a line from higher to lower terrain only with at least 2 m of separation. Connect coincident vertices and split at the projected candidate within 50 m. Trace each direction for up to 1.5 km, bounded by radius. Reject ambiguity, cycles and reaches below 60 m. Buildings, flat water and bridges can distort elevations.",
+            "Clip river lines to the area interior and sample Copernicus DEM (Earth Search or Planetary Computer) at their endpoints. Orient a line from higher to lower terrain only with at least 2 m of separation. Connect coincident vertices and split at the projected candidate within 50 m. Trace each direction for up to 1.5 km, bounded by radius. Stop at junctions. Reject cycles, ambiguous snaps and reaches below 60 m. Buildings, flat water and bridges can distort elevations.",
         ),
         (
             "Water path and hydrology",
@@ -116,7 +116,7 @@ page(
         ),
         (
             "Reproducibility",
-            "Inspect the JSONL records, item dates, bands and source IDs with the SHA-256 named layers. Before and after chips use identical scaling. Change polygons preserve direction. See DATA_AND_LICENSES.md for source links and terms.",
+            "Inspect the JSONL records, item dates, bands and source IDs with the SHA-256 named layers. Display median green or NIR reflectance, or VV in dB, with a shared stretch. Compare masks separately. Change polygons preserve direction. See docs/DATA_AND_LICENSES.md for source links and terms.",
         ),
     ],
 )

@@ -2,9 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Question",
   "type": "object",
-  "required": [
-    "question"
-  ],
+  "required": ["question"],
   "properties": {
     "question_id": {
       "type": "string",
@@ -94,23 +92,15 @@
   },
   "oneOf": [
     {
-      "required": [
-        "location"
-      ],
+      "required": ["location"],
       "not": {
-        "required": [
-          "site_id"
-        ]
+        "required": ["site_id"]
       }
     },
     {
-      "required": [
-        "site_id"
-      ],
+      "required": ["site_id"],
       "not": {
-        "required": [
-          "location"
-        ]
+        "required": ["location"]
       }
     }
   ],

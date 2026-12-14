@@ -2,7 +2,7 @@
 
 **Status:** Draft  
 **Specification version:** 4.0.0  
-**Runtime:** Python 3.11 or later  
+**Runtime:** Python 3.11 or later
 
 ## 1. Purpose
 
@@ -101,14 +101,14 @@ observations and report an accepted observation window.
 
 ### 4.5 Indicators
 
-| Indicator | Minimum method | Output |
-|---|---|---|
-| Water area | MNDWI or validated equivalent | Hectares |
-| Flood extent | Sentinel-1 classification minus permanent water | Hectares |
-| Vegetation | NDVI | Index and/or hectares |
-| Bare or built-up | NDBI or validated equivalent | Hectares |
-| Burned area | dNBR | Hectares |
-| Turbidity / chlorophyll | NDTI / NDCI or validated equivalent | Index |
+| Indicator               | Minimum method                                  | Output                |
+| ----------------------- | ----------------------------------------------- | --------------------- |
+| Water area              | MNDWI or validated equivalent                   | Hectares              |
+| Flood extent            | Sentinel-1 classification minus permanent water | Hectares              |
+| Vegetation              | NDVI                                            | Index and/or hectares |
+| Bare or built-up        | NDBI or validated equivalent                    | Hectares              |
+| Burned area             | dNBR                                            | Hectares              |
+| Turbidity / chlorophyll | NDTI / NDCI or validated equivalent             | Index                 |
 
 ## 5. River barrier, dam, and weir removal
 
@@ -139,19 +139,19 @@ The mandatory question pattern is:
 
 `POST /ask` accepts one JSON object with the following fields.
 
-| Field | Required | Type | Rules |
-|---|---:|---|---|
-| `question_id` | No | string | Stable identifier for the request or benchmark question |
-| `location` | One of `location`/`site_id` | string, object, or array | Coordinates, GeoJSON, or WKT |
-| `site_id` | One of `location`/`site_id` | string | Identifier from the supplied site manifest |
-| `question` | Yes | string | Natural-language request; 5-2,000 characters |
-| `radius_m` | No | integer | 50-5,000; default 500 |
-| `period_before` | No | object or string | Explicit or inferred comparison period |
-| `period_after` | No | object or string | Explicit or inferred comparison period |
-| `event_date` | No | string | ISO 8601 date or date-time if known |
-| `zones` | No | array | Named GeoJSON polygon objects |
-| `indicators` | No | array of strings | Requested supported indicators |
-| `language` | No | string | BCP 47 language tag; default `en` |
+| Field           |                    Required | Type                     | Rules                                                   |
+| --------------- | --------------------------: | ------------------------ | ------------------------------------------------------- |
+| `question_id`   |                          No | string                   | Stable identifier for the request or benchmark question |
+| `location`      | One of `location`/`site_id` | string, object, or array | Coordinates, GeoJSON, or WKT                            |
+| `site_id`       | One of `location`/`site_id` | string                   | Identifier from the supplied site manifest              |
+| `question`      |                         Yes | string                   | Natural-language request; 5-2,000 characters            |
+| `radius_m`      |                          No | integer                  | 50-5,000; default 500                                   |
+| `period_before` |                          No | object or string         | Explicit or inferred comparison period                  |
+| `period_after`  |                          No | object or string         | Explicit or inferred comparison period                  |
+| `event_date`    |                          No | string                   | ISO 8601 date or date-time if known                     |
+| `zones`         |                          No | array                    | Named GeoJSON polygon objects                           |
+| `indicators`    |                          No | array of strings         | Requested supported indicators                          |
+| `language`      |                          No | string                   | BCP 47 language tag; default `en`                       |
 
 Exactly one of `location` and `site_id` is required. Unknown fields are rejected
 with a `422` response. The request model and JSON schema are authoritative
@@ -173,17 +173,17 @@ Example:
 
 Every evidence object must contain all of the following fields:
 
-| Field | Type | Rules |
-|---|---|---|
-| `evidence_id` | string | Stable unique identifier within the answer |
-| `provider` | string | Data provider |
-| `collection` | string | Collection or dataset name |
-| `scene_or_item_id` | string | Exact scene or item identifier |
-| `capture_date` | string | ISO 8601 date or date-time |
-| `bands` | array of strings | Bands or derived products used |
-| `role` | string | For example `before`, `after`, `context`, or `validation` |
-| `licence` | string | SPDX identifier or exact licence name |
-| `attribution` | string | Required attribution text |
+| Field              | Type             | Rules                                                     |
+| ------------------ | ---------------- | --------------------------------------------------------- |
+| `evidence_id`      | string           | Stable unique identifier within the answer                |
+| `provider`         | string           | Data provider                                             |
+| `collection`       | string           | Collection or dataset name                                |
+| `scene_or_item_id` | string           | Exact scene or item identifier                            |
+| `capture_date`     | string           | ISO 8601 date or date-time                                |
+| `bands`            | array of strings | Bands or derived products used                            |
+| `role`             | string           | For example `before`, `after`, `context`, or `validation` |
+| `licence`          | string           | SPDX identifier or exact licence name                     |
+| `attribution`      | string           | Required attribution text                                 |
 
 Unknown evidence fields are rejected.
 
@@ -191,26 +191,26 @@ Unknown evidence fields are rejected.
 
 `POST /ask` returns a JSON object with the following fields:
 
-| Field | Required | Type | Rules |
-|---|---:|---|---|
-| `question_id` | Yes | string | Matches the request |
-| `question` | Yes | string | Original natural-language request |
-| `answer` | Yes | string | Plain-language answer |
-| `geometry` | Yes | object | Final GeoJSON geometry used |
-| `analysis_type` | Yes | string | Supported analysis identifier |
-| `periods` | Yes | object | Before/after or other explicit periods |
-| `values` | Yes | object | Computed values keyed by indicator |
-| `units` | Yes | object | Units keyed by value |
-| `uncertainty` | Yes | object | Numeric or categorical uncertainty |
-| `confidence` | Yes | string | `low`, `medium`, or `high` |
-| `caveats` | Yes | array of strings | Explicit limitations and conflicts |
-| `evidence` | Yes | array | Canonical evidence objects |
-| `needs_review` | Yes | boolean | Required review flag |
-| `barrier_status` | Conditional | string | `Present`, `Absent`, or `Uncertain` |
-| `removal_window` | Conditional | object | Accepted observation window |
-| `connected_reaches` | Conditional | object | Upstream/downstream GeoJSON |
-| `upstream_downstream_measurements` | Conditional | object | Comparable measurements |
-| `flood_comparison` | Conditional | object | Flood extent comparison |
+| Field                              |    Required | Type             | Rules                                  |
+| ---------------------------------- | ----------: | ---------------- | -------------------------------------- |
+| `question_id`                      |         Yes | string           | Matches the request                    |
+| `question`                         |         Yes | string           | Original natural-language request      |
+| `answer`                           |         Yes | string           | Plain-language answer                  |
+| `geometry`                         |         Yes | object           | Final GeoJSON geometry used            |
+| `analysis_type`                    |         Yes | string           | Supported analysis identifier          |
+| `periods`                          |         Yes | object           | Before/after or other explicit periods |
+| `values`                           |         Yes | object           | Computed values keyed by indicator     |
+| `units`                            |         Yes | object           | Units keyed by value                   |
+| `uncertainty`                      |         Yes | object           | Numeric or categorical uncertainty     |
+| `confidence`                       |         Yes | string           | `low`, `medium`, or `high`             |
+| `caveats`                          |         Yes | array of strings | Explicit limitations and conflicts     |
+| `evidence`                         |         Yes | array            | Canonical evidence objects             |
+| `needs_review`                     |         Yes | boolean          | Required review flag                   |
+| `barrier_status`                   | Conditional | string           | `Present`, `Absent`, or `Uncertain`    |
+| `removal_window`                   | Conditional | object           | Accepted observation window            |
+| `connected_reaches`                | Conditional | object           | Upstream/downstream GeoJSON            |
+| `upstream_downstream_measurements` | Conditional | object           | Comparable measurements                |
+| `flood_comparison`                 | Conditional | object           | Flood extent comparison                |
 
 River-removal answers require `barrier_status`, `removal_window`,
 `connected_reaches`, `upstream_downstream_measurements`, and
@@ -229,8 +229,8 @@ Example:
   },
   "analysis_type": "river_barrier_removal",
   "periods": {
-    "before": {"start": "2018-01-01", "end": "2019-12-31"},
-    "after": {"start": "2020-01-01", "end": "2025-12-31"}
+    "before": { "start": "2018-01-01", "end": "2019-12-31" },
+    "after": { "start": "2020-01-01", "end": "2025-12-31" }
   },
   "values": {},
   "units": {},
@@ -295,11 +295,11 @@ The submission must:
 The organizer will provide a versioned question-and-evidence benchmark rather
 than bulk raw imagery.
 
-| Split | Sites | Questions | Ground truth | Purpose |
-|---|---:|---:|---|---|
-| Development | 25 | 60-75 | Shared | Build and calibrate |
-| Public validation | 10 | 20-30 | Withheld | Check generalization |
-| Private test | 40-50 | 100-120 | Withheld | Final scoring |
+| Split             | Sites | Questions | Ground truth | Purpose              |
+| ----------------- | ----: | --------: | ------------ | -------------------- |
+| Development       |    25 |     60-75 | Shared       | Build and calibrate  |
+| Public validation |    10 |     20-30 | Withheld     | Check generalization |
+| Private test      | 40-50 |   100-120 | Withheld     | Final scoring        |
 
 The starter pack's 2 sites and 3 questions are development-format fixtures
 only and do not satisfy these counts.
@@ -319,16 +319,16 @@ only and do not satisfy these counts.
 
 ### 12.2 Benchmark composition
 
-| Category | Minimum coverage |
-|---|---|
-| River barrier, dam, or weir removal | 12 total locations across splits |
-| Structure appearance/removal | Positive and unchanged controls |
-| Water expansion/contraction | MNDWI and area questions |
-| Flood events | Sentinel-1 and permanent-water exclusion |
-| Fire, vegetation, and built-up change | Representative cases |
-| No meaningful change | At least 20% of questions |
-| Insufficient evidence | At least 10% of questions |
-| Unknown site and period | At least 50% of private questions |
+| Category                              | Minimum coverage                         |
+| ------------------------------------- | ---------------------------------------- |
+| River barrier, dam, or weir removal   | 12 total locations across splits         |
+| Structure appearance/removal          | Positive and unchanged controls          |
+| Water expansion/contraction           | MNDWI and area questions                 |
+| Flood events                          | Sentinel-1 and permanent-water exclusion |
+| Fire, vegetation, and built-up change | Representative cases                     |
+| No meaningful change                  | At least 20% of questions                |
+| Insufficient evidence                 | At least 10% of questions                |
+| Unknown site and period               | At least 50% of private questions        |
 
 ## 13. Benchmark records and quality control
 
@@ -373,14 +373,14 @@ The organizer must:
 
 ## 14. Ground-truth tolerances
 
-| Output | Initial tolerance |
-|---|---|
-| Area | +/-15% |
-| Spectral index | +/-0.05 |
-| Presence / removal status | Exact class |
-| Timing | Inside accepted observation window |
-| Percentage change | +/-10 percentage points |
-| Confidence | Same or adjacent band |
+| Output                    | Initial tolerance                  |
+| ------------------------- | ---------------------------------- |
+| Area                      | +/-15%                             |
+| Spectral index            | +/-0.05                            |
+| Presence / removal status | Exact class                        |
+| Timing                    | Inside accepted observation window |
+| Percentage change         | +/-10 percentage points            |
+| Confidence                | Same or adjacent band              |
 
 ## 15. Deliverables
 
@@ -453,16 +453,16 @@ configuration and pinned tool versions must be used.
 
 ## 18. Evaluation and scoring
 
-| Criterion | Points | Focus |
-|---|---:|---|
-| Presence, removal, and timing | 20 | Structure/barrier status and supported timing |
-| Indicator and hydrological accuracy | 20 | Water, flood, and other measurements |
-| Answer quality | 15 | Values, units, periods, evidence, and refusals |
-| Calibration | 5 | Confidence and `needs_review` behavior |
-| Evidence and clarity | 15 | Traceability, imagery, and caveats |
-| Engineering quality | 15 | Runtime, APIs, tests, security, and portability |
-| Generality and method | 10 | Unseen sites and periods without per-site tuning |
-| **Total** | **100** | |
+| Criterion                           |  Points | Focus                                            |
+| ----------------------------------- | ------: | ------------------------------------------------ |
+| Presence, removal, and timing       |      20 | Structure/barrier status and supported timing    |
+| Indicator and hydrological accuracy |      20 | Water, flood, and other measurements             |
+| Answer quality                      |      15 | Values, units, periods, evidence, and refusals   |
+| Calibration                         |       5 | Confidence and `needs_review` behavior           |
+| Evidence and clarity                |      15 | Traceability, imagery, and caveats               |
+| Engineering quality                 |      15 | Runtime, APIs, tests, security, and portability  |
+| Generality and method               |      10 | Unseen sites and periods without per-site tuning |
+| **Total**                           | **100** |                                                  |
 
 A submission that does not build, cannot reproduce results, hard-codes
 benchmark answers, or reports values without traceable observations may

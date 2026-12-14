@@ -52,11 +52,7 @@
     },
     "confidence": {
       "type": "string",
-      "enum": [
-        "low",
-        "medium",
-        "high"
-      ]
+      "enum": ["low", "medium", "high"]
     },
     "caveats": {
       "type": "array",
@@ -75,11 +71,7 @@
     },
     "barrier_status": {
       "type": "string",
-      "enum": [
-        "Present",
-        "Absent",
-        "Uncertain"
-      ]
+      "enum": ["Present", "Absent", "Uncertain"]
     },
     "removal_window": {
       "type": "object"

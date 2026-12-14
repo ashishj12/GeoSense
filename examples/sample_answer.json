@@ -4,10 +4,7 @@
   "answer": "Synthetic format example only.",
   "geometry": {
     "type": "Point",
-    "coordinates": [
-      5.01,
-      50.01
-    ]
+    "coordinates": [5.01, 50.01]
   },
   "analysis_type": "river_barrier_removal",
   "periods": {
@@ -24,9 +21,7 @@
   "units": {},
   "uncertainty": {},
   "confidence": "low",
-  "caveats": [
-    "Synthetic format example only."
-  ],
+  "caveats": ["Synthetic format example only."],
   "needs_review": true,
   "evidence": [],
   "barrier_status": "Uncertain",

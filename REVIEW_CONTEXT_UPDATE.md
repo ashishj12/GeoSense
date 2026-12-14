@@ -606,14 +606,8 @@
         "description": "README.md and docs/: recommended data sources, licence checklist, attribution template, benchmark curation runbook and known limitations."
       }
     ],
-    "languages": [
-      "Python"
-    ],
-    "frameworks": [
-      "FastAPI",
-      "Pydantic",
-      "Uvicorn"
-    ],
+    "languages": ["Python"],
+    "frameworks": ["FastAPI", "Pydantic", "Uvicorn"],
     "branchOrTag": null,
     "isGreenfield": false,
     "repositoryUrl": null
@@ -631,45 +625,27 @@
     {
       "id": "GRP_01",
       "name": "Inputs, API and Web Viewer",
-      "requirementIds": [
-        "REQ_01",
-        "REQ_02",
-        "REQ_03"
-      ]
+      "requirementIds": ["REQ_01", "REQ_02", "REQ_03"]
     },
     {
       "id": "GRP_02",
       "name": "Imagery and Indicator Measurement",
-      "requirementIds": [
-        "REQ_04",
-        "REQ_05",
-        "REQ_06"
-      ]
+      "requirementIds": ["REQ_04", "REQ_05", "REQ_06"]
     },
     {
       "id": "GRP_03",
       "name": "Presence, Removal and River Analysis",
-      "requirementIds": [
-        "REQ_07",
-        "REQ_08"
-      ]
+      "requirementIds": ["REQ_07", "REQ_08"]
     },
     {
       "id": "GRP_04",
       "name": "Answers, Calibration and Evidence",
-      "requirementIds": [
-        "REQ_09",
-        "REQ_10",
-        "REQ_11"
-      ]
+      "requirementIds": ["REQ_09", "REQ_10", "REQ_11"]
     },
     {
       "id": "GRP_05",
       "name": "Generality and Engineering",
-      "requirementIds": [
-        "REQ_12",
-        "REQ_13"
-      ]
+      "requirementIds": ["REQ_12", "REQ_13"]
     }
   ],
   "runtime_environment": {
@@ -702,10 +678,7 @@
       "JRC Global Surface Water"
     ],
     "dockerfileExpected": true,
-    "programmingLanguages": [
-      "Python",
-      "JavaScript"
-    ]
+    "programmingLanguages": ["Python", "JavaScript"]
   },
   "submission_guidelines": {
     "notes": "Use the challenge forum for clarifications; official responses become part of the requirements. Credentials must be read from environment variables. The README must cover setup, providers, environment variables, resources, runtime and licences. The answer file can be checked with the starter pack's evaluation/validate_submission.py (format only). Reviewer note, not part of the spec: the review does not supply the starter pack, so a solution that reads pack files at runtime only works in the review when they are in the ZIP.",

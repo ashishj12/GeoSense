@@ -1,0 +1,317 @@
+Topcoder
+How it works
+Solutions
+Opportunities
+Community
+Resources
+Opportunities
+Tool
+AK
+Opportunities
+/
+Competitions
+/
+Satellite Change Detection Assistant
+Development
+Challenge
+Satellite Change Detection Assistant
+Rapid Development Match
+AI Exponential League
+AI
+Remote Sensing
+Geospatial Analysis
+Spatial Analysis
++22
+11 Dec - 19 Dec 2026
+
+Registration phase closes in 1d 11h
+Show full timeline
+Prizes
+1 place
+$300
+2 place
+$200
+3 place
+$100
+Unregister
+Submit a solution
+Requirements
+Registrants
+58
+Submissions
+50
+My Submissions
+Forum
+Winners
+Please read the challenge requirements carefully and watch the forums for any questions or feedback concerning this challenge. It is important that you monitor any updates provided by the copilot, admins or the client in the forums. Please post any questions you might have for the client in the forums.
+Table of Contents
+Challenge Overview
+Challenge Objective
+Required Functional Scope
+River Barrier, Dam and Weir Removal Requirements
+Inputs and Location Handling
+Data Sources and Processing
+Generalization Requirements
+Evidence and Responsible AI
+Outputs, API and Web Viewer
+Challenge Data Plan
+Deliverables
+Evaluation and Scoring
+Submission Guidelines
+Success Definition
+Challenge Overview
+Public satellite archives contain years of imagery for most locations, but answering “What changed here, and when?” still requires specialist work. Competitors must build a working assistant that accepts coordinates or geometry plus a natural-language question, retrieves relevant public observations, performs reproducible geospatial analysis and returns a traceable answer.
+
+Evidence-first rule
+
+A language model may interpret intent, select tools and explain findings. Every number, date, classification and change statement must be produced or supported by the analytical pipeline and linked to source observations.
+
+Representative questions
+
+Was a river barrier, dam or weir removed at this location?
+Which river reaches are connected upstream and downstream of the structure?
+How did water extent or water-level proxies change before and after removal?
+Was observed flood extent larger after the barrier removal at coordinates X,Y since 2019?
+Is the listed structure still present, and when did it disappear?
+How much has water area, vegetation, burned area or built-up area changed?
+Is there insufficient evidence to answer reliably?
+Challenge Objective
+Create a reproducible proof of concept that can:
+
+Operate on previously unseen, reasonable locations and historical periods without predefined site-specific logic.
+Accept a point, polygon, coordinate string, GeoJSON, WKT or site identifier.
+Discover suitable public imagery and supporting geospatial records.
+Identify connected rivers and upstream/downstream zones near a barrier, dam or weir.
+Measure change using documented indicators, uncertainty and comparable periods.
+Answer in plain language with imagery, source identifiers, dates, values, units and caveats.
+Return structured results through a REST API and a minimal web viewer.
+Required Functional Scope
+Location and zone creation
+Resolve supported coordinate and geometry formats.
+Create a configurable point buffer, supplied polygon, comparison ring and named zones.
+Return the final geometry used.
+Imagery retrieval
+Search Sentinel-2, Sentinel-1, Landsat and relevant supporting sources.
+Filter clouds, shadows, snow and unusable observations.
+Match seasons and relevant hydrological conditions.
+Change measurement
+Calculate before, after, difference, uncertainty and scene count.
+Generate change rasters, polygons and visual chips.
+Presence and timing
+Classify objects as Present, Absent or Uncertain.
+Bracket appearance or disappearance using supported observations.
+Natural-language answering
+Map questions to supported analyses.
+Use computed values, evidence and explicit caveats.
+Decline unsupported causal or resolution-inappropriate requests.
+Indicator	Minimum Method	Output
+Water area	MNDWI or validated equivalent	Hectares
+Flood extent	Sentinel-1 classification minus permanent water	Hectares
+Vegetation	NDVI	Index and/or hectares
+Bare or built-up	NDBI or validated equivalent	Hectares
+Burned area	dNBR	Hectares
+Turbidity / chlorophyll	NDTI / NDCI or validated equivalent	Index
+River Barrier, Dam and Weir Removal Requirements
+This use case is mandatory and must be tested at multiple locations, with explicit coverage in Europe.
+
+Assess removal of a known or suspected river barrier, dam or weir near supplied coordinates.
+Identify the most plausible connected upstream and downstream river reaches using hydrography, terrain and map context.
+Compare pre-removal and post-removal water extent, water-level proxies, channel connectivity and flood extent.
+Support open questions where the user supplies only coordinates and a period such as “since 2020.”
+Use authoritative removal records, map history or reviewed imagery when available, while keeping imagery-derived measurements independently traceable.
+Separate observed association from causation. A larger flood extent after removal does not by itself prove that removal caused flooding.
+Return Uncertain and needs_review when removal timing, river connectivity or hydrological impact cannot be resolved reliably.
+**Mandatory question pattern: **
+
+Given coordinates X,Y and a period beginning in 2019 or 2020: determine whether a barrier, dam or weir was removed; identify connected river reaches; compare before/after water extent or level proxies; and assess whether observed flood extent changed. Report evidence and uncertainty, not unsupported causation.
+
+Inputs and Location Handling
+Field	Required	Description
+location / site_id	One required	Coordinates, GeoJSON, WKT or manifest ID
+question	Yes	Natural-language request
+period_before / period_after	No	Explicit or inferred reasonable periods
+Extended Parameters (Site Creation & Natural-Language Extraction)
+
+Because the starter pack's question/ask schema enforces strict field validation and omits extended parameters (radius_m [50–5,000 m; default 500 m], event_date, zones, indicators, and language [English default]), solutions must handle them as follows:
+
+Accept radius_m and named zones during site registration (POST /sites).
+Infer event_date, target indicators, radius_m overrides, and language directly from the natural-language question string in POST /ask without requiring extra top-level JSON keys that fail strict schema validation.
+Unknown-site operation
+
+The system must work when a site and period were not present in the released benchmark. The request may contain only coordinates, a question and a phrase such as “since 2020.”
+
+Data Sources and Processing
+Source	Use
+Sentinel-2 L2A	Optical water, vegetation, bare ground and water quality
+Sentinel-1 GRD/RTC	Cloud-independent water and flood analysis
+Landsat 5-9	Long-term optical archive
+Copernicus DEM / EU-Hydro	Terrain and connected-river analysis
+OpenStreetMap and history	Barrier, river and feature context
+National barrier/removal inventories	Removal timing support
+Aerial imagery / OpenAerialMap / Mapillary	Small-object supporting evidence
+ERA5 / GloFAS / gauge records	Rainfall and river-flow context
+Use Python 3.11 or later and open-source geospatial libraries.
+Run with docker compose up on 4 vCPU and 16 GB RAM without a GPU.
+Complete a cold two-period question within 3 minutes and a cached result within 15 seconds.
+Read credentials from environment variables.
+Document sources, licences, attribution, formulas, thresholds and known failure cases.
+Generalization Requirements
+No hard-coded answers, location-specific branches or fixed period frames.
+The same pipeline must handle unseen coordinates and reasonable periods supported by available public data.
+At least 50% of private-test questions will use locations not present in released development examples.
+Private tests may vary coordinate format, radius, period wording, season, barrier type and data source availability.
+A location-specific cache may improve performance but must not substitute for retrieval and analysis.
+The solution must explain when data availability, sensor resolution or elapsed time makes a request unreasonable.
+Evidence and Responsible AI
+The model may	The model must not
+Interpret intent	Invent measurements
+Select tools and indicators	Fabricate dates or scene IDs
+Plan analysis	Claim presence without evidence
+Explain computed results	Assert causation from temporal association
+Describe uncertainty	Hide conflicting or missing evidence
+Set needs_review for low confidence, too few valid scenes, unresolved river connectivity, objects below resolution, conflicting sources, unmatched hydrological conditions or insufficient support for a claimed removal date.
+
+Outputs, API and Web Viewer
+Authoritative Schemas: All JSON outputs must conform strictly to the starter pack's answer and evidence schemas.
+Structured JSON Answer: Contains geometry, analysis_type, values, units, uncertainty, confidence, caveats, evidence and needs_review per the starter pack schema (include question text and evaluated periods inside the narrative/metadata fields without violating strict schema validation).
+River-Removal Fields: Populate barrier_status using the exact enum values defined in the starter pack schema, alongside removal window, connected reach geometries, upstream/downstream measurements and flood comparison.
+Evidence Records: Must include all required fields enforced by the starter pack evidence schema (provider, collection, scene/item ID, capture date), plus bands, role, licence and attribution in the metadata/documentation.
+Spatial & Visual Artifacts: Cloud-Optimized GeoTIFF change layers, GeoJSON polygons and before/after PNG chips.
+Minimum Endpoints: POST /sites, GET /sites/{id}/indicators, POST /ask and GET /sites/{id}/evidence.
+Web Viewer: A map viewer with site entry, before/after comparison, indicator display, evidence inspection and question answering.
+Challenge Data Plan
+The challenge team will provide a versioned question-and-evidence benchmark rather than bulk raw imagery.
+
+Split	Starter Pack (Launch	Full Benchmark Target	Ground Truth	Purpose
+Development	2 sites (3 questions)	25 sites (60–75 questions)	Shared	Build and calibrate
+Public validation	0 sites (synthetic)	10 sites (20–30 questions)	Withheld	Check generalization
+Private test	—	100-120	40–50 sites (100–120 questions)	Final scoring
+Mandatory European river-removal coverage
+At least 4 development, 2 public-validation and 6 private-test locations involving river barrier, dam or weir removal.
+Cases across at least three European countries, regions or river basins, with varied barrier types, river sizes, imagery conditions and removal years.
+Seasonally comparable before/after observations and, where possible, at least three usable scenes per period.
+Connected upstream and downstream geometries based on EU-Hydro, Copernicus DEM, OpenStreetMap or suitable national hydrography.
+Reference removal timing from authoritative inventories, project records or reviewed imagery.
+Questions on removal status, timing, river connectivity, water extent or level proxies and flood extent.
+Negative and uncertain controls where no removal occurred, evidence is insufficient or causation cannot be established.
+Benchmark composition
+Category	Minimum Coverage
+River barrier, dam or weir removal	12 total locations across splits; primarily Europe
+Structure appearance/removal	Positive and unchanged controls
+Water expansion/contraction	MNDWI and area questions
+Flood events	Sentinel-1 and permanent-water exclusion
+Fire / vegetation / built-up change	Representative indicator cases
+No meaningful change	At least 20% of questions
+Insufficient evidence	At least 10% of questions
+Unknown site and period	At least 50% of private questions
+Site, question and answer records
+Stable neutral site_id, geometry, radius, country/region, available period, named zones and question IDs.
+
+Separate question records with natural-language text, analysis type, periods, expected unit and required output fields.
+
+Development answers with reference values or classes, accepted ranges, tolerance, method, scene count, confidence and evidence dates.
+
+Evidence records with provider, collection, scene/item ID, capture date, bands, role, licence and attribution.
+
+Small reference chips, reviewed polygons and retrieval scripts; no bulk source imagery unless redistribution is approved.
+
+Output	Initial Tolerance
+Area	±15%
+Spectral index	±0.05
+Presence / removal status	Exact class
+Timing	Inside accepted observation window
+Percentage change	±10 percentage points
+Confidence	Same or adjacent band
+Ground-truth quality control
+Select comparable observations and calculate reference outputs.
+Review against higher-resolution or independent evidence.
+Have a second reviewer verify every label.
+Adjudicate disagreements above 10% area or one month timing.
+Record uncertainty, provenance, licences, version and checksums.
+Deliverables
+Complete source code and repository history.
+Docker Compose configuration, API and web viewer.
+Automated tests for calculations, schemas and unknown-site handling.
+Results for all supplied development sites.
+COG, GeoJSON, PNG and JSONL outputs.
+Method note up to four pages, including river-connectivity and removal analysis.
+Demonstration video up to five minutes.
+README with setup, providers, environment variables, resources, runtime and licences.
+Evaluation and Scoring
+Criterion	Points	Focus
+Presence, removal and timing	20	Structure/barrier status and supported timing
+Indicator and hydrological accuracy	20	Water, flood and other measurements
+Answer quality	15	Correct values, units, periods, evidence and refusals
+Calibration	5	Confidence and needs_review behavior
+Evidence and clarity	15	Traceability, imagery and caveats
+Engineering quality	15	Runtime, APIs, tests, security and portability
+Generality and method	10	Unseen sites/periods and no per-site tuning
+A submission that does not build, cannot reproduce results, hard-codes benchmark answers or reports values without traceable observations may receive a score of zero.
+
+Submission Guidelines
+Single Archive: Submit one ZIP archive through the challenge page containing the repository, generated outputs, answer file, method note, README and video link.
+Docker Compose Placement: Place docker-compose.yml (or compose.yaml) at the ZIP root or at most one directory level down. Deeper nesting will prevent the automated evaluation launcher from detecting your stack and may cause fallback to static review.
+Include Benchmark Data: Bundle the starter pack / benchmark data/ and sites/ fixtures inside your submitted ZIP. The live verification environment does not inject external organiser datasets at runtime.
+Security Scan Integrity: Automated static analysis (Semgrep) and container/dependency scanning (Trivy) run against all submissions. Do not modify .semgrepignore or trivy.yaml to suppress findings, and do not place executable source code, scripts or credentials inside data/, sites/, examples/ or docs/.
+Licensing & Credentials: List every dataset, model, library and service with its licence. Do not include credentials or private API keys.
+Clarifications: Use the challenge forum for clarifications; official responses become part of the requirements.
+Success Definition
+A successful solution is a general analytical pipeline, not a predefined map demo or location-specific answer set. It must retrieve observations for unseen reasonable requests, measure change, identify uncertainty, distinguish correlation from causation and provide evidence another reviewer can verify.
+
+Launch-ready emphasis
+
+The mandatory scope now includes European river barrier, dam and weir removal cases; connected-river and before/after hydrological analysis; unknown-location and unknown-period operation.
+
+
+Join the AI Exponential league
+Where elite AI builders compete to solve real-world challenges and grow fast.
+
+Explore the program
+Review App
+The place to see your scores and feedback, and improve before the final review.
+
+View Review App
+Educational Materials
+Read educational material on Topcoder Thrive.
+
+Topcoder Challenges Explained
+AI Reviewers - Member Help Guide
+Usable Code Rules
+Review Style
+Review configuration is unavailable.
+
+Challenge Terms
+Standard Terms 2026
+Need help?
+If you are facing technical difficulties with this challenge, contact the team to get assistance.
+
+Contact the team
+Topcoder
+About Topcoder
+Over 25 years ago, Topcoder pioneered competitive coding, transforming coding into a sport by providing a platform for top developers worldwide to compete, enhance skills, and connect within a global community.
+
+Today, Topcoder enables businesses to access this vast pool of elite talent, harnessing the skills and expertise of our global community to solve complex problems, drive innovation, and deliver high-quality results faster.
+
+For Clients
+How it Works
+The Talent
+Customer Stories
+For Freelancers
+I'm a Freelancer
+Opportunities
+Marathon Match Tournament
+AI Hub
+Blog
+Articles
+Statistics
+Resources
+Talk to an expert
+LinkedIn
+Discord
+Instagram
+Twitter
+YouTube
+Support
+Terms and Conditions
+Privacy Policy
+Copyright © 2026 Topcoder. All Rights Reserved.

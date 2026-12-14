@@ -1,0 +1,24 @@
+---
+name: geospatial-frontend
+description: Design and verify a restrained, accessible, map-first satellite change analysis workspace; use for frontend implementation and visual review.
+---
+
+# Design direction
+
+Build GeoSense, a scientific fieldwork console for environmental researchers and non-specialist reviewers. The map and actual observation imagery are the visual identity. No marketing landing page, login, onboarding carousel or fake analytics. Open directly into a usable workspace. Prefer React + TypeScript + Vite + Leaflet + plain CSS with CSS custom properties; use locally bundled icons (Lucide if needed), no CDN or remote font dependencies. Use a locally licensed font such as Source Sans 3 if available, otherwise a legible system stack. Record font/icon licences. Do not add dependencies solely for aesthetics.
+
+## Visual system
+
+Light neutral canvas #F5F7F6, panel #FFFFFF, ink #192B30, secondary #52636A, border #DCE3E1, primary #17665D, focus #2563EB, warning #946200, error #B42318. Validate contrast rather than assuming it. Map water #2879B9; gain #087E75 and loss #B45309 with text/patterns, not color alone. Use 4/8/12/16/24/32 spacing, 6–8px control radius, subtle borders, no card shadows except floating map controls when needed. Body 14–16px, headings 20–24px, tabular numeric values, comfortable line height. Sentence case. No gradients, glassmorphism, decorative blobs, sparkles, pill overload, oversized hero, bento grid, repeated rounded cards, fake badges, gratuitous animations or marketing copy. Avoid default dashboard sidebar full of unrelated links. Keep one obvious primary action.
+
+## Layout and interaction
+
+Desktop: compact 56px header with wordmark GeoSense, workspace label and help; left query panel about 320px with coordinate/geometry input, map selection, optional advanced radius and dates, question textarea, example questions that populate fields only, and Run analysis. Main region is a large map with accessible zoom, scale, legend, AOI and reach layers, and before/after controls. Results appear in a right panel or below the map depending on available width; do not squeeze the map. Use a compact table for before/after/change/units and scene counts, then plain-language answer, confidence explanation, caveats and evidence. Evidence rows show provider, collection, item ID, date, role, bands, licence and attribution; allow inspecting actual chips and downloading actual artifacts. Keep the map visible during analysis. On mobile stack query, map, results; no horizontal page overflow; comparison controls usable by keyboard and touch. At 768px and below collapse secondary panels without hiding required functionality. Use accessible labels, landmarks, focus management, visible focus, status live region, reduced motion, and 44px touch targets where practical. Avoid icon-only controls without accessible names.
+
+## Real application states
+
+Initial state: clear instructions, no fabricated data. Loading: truthful indeterminate progress or actual backend stages, disable duplicate requests, cancel client wait without claiming server cancellation. Success: actual API response and real artifacts, same extent/stretch for comparison, dates and units visible. Partial/uncertain: show missing data as Not available, explain needs_review and keep supported results. Error: actionable retry, preserve input, distinguish validation, timeout and provider unavailable. Offline: local vector AOI/reaches/grid and controls still render, explain missing basemap, no fabricated tiles. Never use stock or generated imagery as evidence. Use actual API contracts, no hardcoded result cards, no fake progress percentages. Avoid exposing signed URLs or secrets. Render untrusted narrative as text or safely sanitized content.
+
+## Implementation and acceptance
+
+Write a short DESIGN_NOTES.md outside organizer fixture directories with tokens, layout and decisions. Build reusable components for query form, map, comparison, measurement table, evidence list, status and empty/error states. Use typed API client and runtime validation where useful. Test keyboard operation, form errors, actual API integration, offline rendering, responsive layout, comparison and artifact links. Use Playwright if available, capture screenshots at 1440x900, 1024x768 and 390x844, inspect them visually, fix overflow, alignment, hierarchy, contrast and map controls. Test initial, loading, successful, uncertain and error states using explicitly labelled test fixtures only in tests; never ship mock data as production results. Run frontend build and tests; record actual outcomes and screenshot paths. If browser tooling unavailable, report that limitation rather than claiming visual QA. Do a final critique: remove decorative elements, redundant copy and unnecessary controls. Keep frontend effort within the project time budget; do not delay required scientific features or submission.

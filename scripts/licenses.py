@@ -13,8 +13,12 @@ fallback = {
     "scipy": "BSD-3-Clause plus bundled notices",
     "reportlab": "BSD (see license.txt)",
 }
-for spec in [*Path("requirements/runtime.txt").read_text().splitlines(), *Path("requirements/dev.txt").read_text().splitlines()]:
-    if spec.startswith("-r "):continue
+for spec in [
+    *Path("requirements/runtime.txt").read_text().splitlines(),
+    *Path("requirements/dev.txt").read_text().splitlines(),
+]:
+    if spec.startswith("-r "):
+        continue
     name, version = spec.split("==")
     d = distribution(name)
     if version != d.version:
@@ -24,9 +28,7 @@ for spec in [*Path("requirements/runtime.txt").read_text().splitlines(), *Path("
     )
     entries["Python", license_name].append(spec)
 
-for path, pkg in json.loads(Path("frontend/package-lock.json").read_text())[
-    "packages"
-].items():
+for path, pkg in json.loads(Path("frontend/package-lock.json").read_text())["packages"].items():
     if not path:
         continue
     entries["npm", pkg.get("license")].append(

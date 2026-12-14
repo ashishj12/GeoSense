@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 folder = Path(".local/screens")
 folder.mkdir(exist_ok=True, parents=True)
@@ -52,12 +52,7 @@ with sync_playwright() as pw:
     capture("answer")
     print(page.locator("article").inner_text()[:400], flush=True)
     for link in page.locator("article a").all():
-        if (
-            page.request.get(
-                "http://127.0.0.1:8000" + link.get_attribute("href")
-            ).status
-            != 200
-        ):
+        if page.request.get("http://127.0.0.1:8000" + link.get_attribute("href")).status != 200:
             raise ValueError("Broken artifact")
     page.get_by_label("Location or site ID").fill("13.37, 8.11")
     page.get_by_role("textbox", name="Question").fill(
@@ -71,6 +66,14 @@ with sync_playwright() as pw:
     page.locator(".saved").wait_for()
     page.locator("figure img").first.wait_for()
     capture("saved")
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.locator(".report").first.click()
+    expect(page.get_by_role("heading", name="Analysis result")).to_be_in_viewport()
+    page.screenshot(path=folder / "mobile-focus.png")
+    page.get_by_text("Comparison periods", exact=True).click()
+    page.get_by_label("Before", exact=True).fill("2018")
+    page.locator("article").wait_for(state="detached")
+    page.locator(".saved").wait_for(state="detached")
     if errors:
         raise ValueError(errors)
     print("Browser checks finished")

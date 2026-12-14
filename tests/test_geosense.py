@@ -9,11 +9,12 @@ from jsonschema import ValidationError
 from shapely.geometry import LineString, Point, shape
 
 from geosense import main
-from geosense.analysis import Missing, classify, measure, nd, radar, windows
+from geosense.analysis import Missing, classify, measure, nd
 from geosense.artifacts import write
-from geosense.geometry import geometry, project, resolve
-from geosense.planning import plan
 from geosense.contracts import validators
+from geosense.geometry import geometry, project, resolve
+from geosense.observations import radar, windows
+from geosense.planning import plan
 from geosense.provider import LS, S2, Grid, check_asset, quality, scaled
 from geosense.river import trace, transition
 
@@ -143,9 +144,7 @@ def test_qa():
         },
         LS,
     ).nonzero()[0].tolist() == [0, 7]
-    assert scaled(2000, {}, S2, {"s2:processing_baseline": "04.00"}) == pytest.approx(
-        0.1
-    )
+    assert scaled(2000, {}, S2, {"s2:processing_baseline": "04.00"}) == pytest.approx(0.1)
     assert scaled(10000, {}, LS, {}) == pytest.approx(0.075)
     assert np.isnan(nd(np.array([1.0]), np.array([-1.0]))[0])
     with pytest.raises(Missing):
@@ -155,7 +154,14 @@ def test_qa():
 def test_indices():
     b = {
         k: np.array([v])
-        for k, v in {"g": 0.4, "r": 0.2, "n": 0.6, "s": 0.1, "e": 0.3, "b": 0.4}.items()
+        for k, v in {
+            "green": 0.4,
+            "red": 0.2,
+            "nir": 0.6,
+            "swir1": 0.1,
+            "red_edge": 0.3,
+            "swir2": 0.4,
+        }.items()
     }
     for key, val in {
         "vegetation": 0.5,
@@ -173,15 +179,13 @@ def test_indices():
 
 
 def test_raster(tmp_path):
-    g = Grid(
-        resolve({"question": "Water?", "location": [10, 10], "radius_m": 100}, None), 20
-    )
+    g = Grid(resolve({"question": "Water?", "location": [10, 10], "radius_m": 100}, None), 20)
 
     def obs(v):
         return (
             {
                 k: np.full(g.shape, n)
-                for k, n in {"g": v, "s": 0.2, "n": 0.4, "b": v}.items()
+                for k, n in {"green": v, "swir1": 0.2, "nir": 0.4, "swir2": v}.items()
             },
             [{"evidence_id": "unit", "role": "before", "capture_date": "2020-01-01"}],
         )
@@ -236,14 +240,14 @@ def test_history_and_graph():
 def test_cache(client, monkeypatch):
     calls = []
 
-    def stub(*args):
-        calls.append(args[2])
+    def stub(site, plan, question, root):
+        calls.append(plan.indicators)
         return {
-            "geometry": args[0]["geometry"],
+            "geometry": site["geometry"],
             "answer": "Test only",
-            "analysis_type": args[1],
+            "analysis_type": plan.kind,
             "values": {"water": {"before": 1}},
-            "periods": args[3],
+            "periods": plan.periods,
             "units": {},
             "evidence": [],
             "confidence": "medium",

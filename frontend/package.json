@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "check": "prettier --check src tsconfig.json index.html",
     "build": "tsc --noEmit && vite build"
   },
   "dependencies": {

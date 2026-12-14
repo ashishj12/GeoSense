@@ -1,119 +1,157 @@
 # GeoSense verification
-Target 15 Dec 2026 19:45 IST, deadline 20:50 IST despite review/page dates. Spec 4 draft and 3.1.2 pack. On-disk schemas override obsolete review enums, page omission of extended fields and incomplete river example. Nine evidence keys. Generality 10 per spec vs 15 in review. Actual root compose, starter_app/app/server.py and weak validator differ from review. Two synthetic sites, three requests, empty reach and zone collections. No sites/, reviewed labels, source archive, imagery or full evaluation split. Both fixture polygons coincide despite different manifest points. Preserve inputs and use manifest points.
-Initial git status showed 16 existing changes. SHA256 byte comparison against CHECKSUMS.sha256 found 22 discrepancies including REVIEW_CONTEXT_UPDATE.md (line endings may contribute). No tracked bytecode. Docker engine pipe absent. No OpenGrep or Trivy on PATH.
 
+## Scope and provenance
 
-## Execution checkpoints
+The review pack contains two synthetic sites and three development questions. Both reference polygons coincide despite different manifest points. GeoSense uses the manifest points. No reviewed transitions, complete European benchmark or independent ground truth were supplied. The target archive time is 15 December 2026 at 19:45 IST and the submission deadline is 20:50 IST.
 
-- Starter tests passed 3/3 on isolated Python 3.12.14 after installation. Local typecheck and Vite build passed after correcting Site.radius_m. First Docker launch failed on missing libexpat.so.1. Added libexpat1 and verified health and live Chrome response. 29 tests passed in the first expanded suite.
-- Live test of q_dev_003 initially had no usable late-year pair. Full years now prefer the local summer. Three July observations per side, 99.86% common coverage. Initial online run took 32.09, 26.33 and 12.25 seconds for q_dev_001 through 003. The first two returned no reaches. Overpass explicitly blocked requests from this connection. Disabled by default, using a separate OSM feature service. OSM editing API unsuitable per usage policy. ohsome v1 retired and v2 requires a key.
-- Chrome showed an overly tight ring fit and a long phone form. Adjusted map padding and spacing. First end-to-end browser script timed out selecting a label after viewing successful output. Revised the label and locator.
+The organizer specification, review update, packaging notes, reference geometry and original validator are under [challenge/](challenge/). The root instructions use their former paths. The draft specification and review differ on generality scoring (10 vs 15), river fields and enums. The [canonical schemas](schemas/) govern serialization, including nine required evidence fields. The organizer validator only checks question ID and answer text. The original checksum file had 22 byte mismatches on initial inspection, possibly including line endings. It remains unchanged as historical provenance. Each release has a separate manifest.
 
-## Verification evidence
+## Checks on 14 December 2026
 
-- Python 3.12.14. python -B -m pytest -q -p no:cacheprovider --cov=geosense passed 37 tests with 69% statement coverage. Includes both starter test files. A Rasterio NotGeoreferencedWarning occurred intermittently during concurrent rasterization in earlier runs. Reopened output COGs carry explicit CRS and transform. Ruff checks and formatting on authored Python, npm audit on install (zero vulnerabilities), npm run build including tsc and Vite succeeded.
-- scripts/benchmark.py used the real /ask API for all three requests and verified canonical schemas including nonempty references, evidence links and file hashes. Final 28.30 s and 31.97 s for river requests, 0.08 s cached for water. Earlier fresh water retrieval 9.73 s. A network-constrained run of q_dev_001 took 80.95 s with fewer usable dates. evaluation/validate_submission.py --submission outputs/answers.jsonl printed VALID. The host runs used TestClient. No performance guarantee on other networks or hardware.
-- Generated 3 answers and deduplicated evidence, four COGs, five PNGs, two GeoJSON collections and five metadata sidecars. Both fixture river questions had an unresolved snap, no defensible removal window and rainfall mismatch. Measured zeros apply only to the supported footprint. q_dev_003 optical water 0.08 to 0.60 ha, +0.52 ha within 0.82 ha sensitivity. This is not validation against ground truth.
-- Supplemental optical water, vegetation, bare/built, burn, NDTI and NDCI at 45.53,10.6 ran in 11.09 s, and historical 2005/2010 Landsat in 6.95 s. Supplemental coverage only. An all-water location and a subpixel object exercise stable and uncertain behavior, without independent labels.
-- Supplemental terrain checks included France (Saint-Maurice ROE match, nearest line approximately 0.04 m endpoint difference), Germany, Switzerland, Austria and the UK. A map-derived Limmat location near 47.37847,8.54222 returned both reach lines but insufficient common zonal support and no JRC during that run. Fixed a DEM dictionary indexing bug and made zonal measurement failures independent. Repeat requests encountered timeouts, DEM and STAC read failures. Positive end-to-end physical removal and matched impact remain unverified. No supplied reviewed inventory, exact event curves, full European benchmark or adjudication results. Independently reviewed transitions and zonal water paths tested on test-only arrays.
-- Chrome via Playwright scripts/browser.py tested local Docker health, site validation, error, preview, offline vector map, help dismissal, live question, evidence, downloads, saved runs and low-confidence decline. External browser requests were blocked. Inspected .local/screens/{1440,1024,390,offline,answer,mobile-answer,uncertain}.png. Revised mobile measurement presentation to avoid clipped columns. scripts/record.py produced the actual 63.6 s 1360 x 850 local demo. Relative link only, no public hosting. Playwright installation automatically pruned a cached browser version. Restored chromium_headless_shell-1248 with the matching Playwright version. No personal session was recorded.
-- The ReportLab method note rendered as three pages. Poppler warned about unused display fonts. Inspected all rendered pages with no visible clipping. Original root README and requirements are also preserved as STARTER_README.md and starter-requirements.txt. Initial reported fixture changes no longer appeared after Git refreshed the index. No fixture rewrite or checksum replacement was performed.
-- Security checks used SHA256-verified OpenGrep 2.1.0 and Trivy 0.77.0 portable tools, with reports outside the project. Both organizer and unsuppressed OpenGrep scans initially reported zero results and errors. Trivy filesystem returned no high or critical findings. First Debian image had 61 high findings, reduced to 52 with all available upgrades. No ignore files added.
+- Python 3.12, Node 24 toolchain. `python -B scripts/check.py` passed 42 tests, Ruff, Prettier, TypeScript, Vite, the organizer validator and the saved evidence checks. Five added cases cover Landsat fallback, unavailable providers, leap-day rainfall and both optical band mappings. A test fixture initially omitted the rainfall grid coordinates. It now supplies the full response. Rasterio intermittently warns about georeferencing during concurrent rasterization. All four previously exported COGs reopened with CRS and transform.
+- The local Compose service reached healthy status. Chrome tested previews, invalid input, the water example, evidence, downloads, disconnected map interaction, uncertain results and saved runs. The first mobile focus assertion matched two headings. After selecting the result by its accessible name, the 390 px viewport check passed. Editing comparison dates clears the old report. The viewer reads each answer and its measurements from one response. The CI workflow has only been exercised through its local commands.
+- Trivy 0.77.0 found zero reported vulnerabilities and zero secrets in the rebuilt Wolfi image using the existing local database.
+- The rolling water query at 45.01 N, 10.01 E returned one baseline date and three follow-up dates through 6 December 2026. The difference was −0.32 ha with sensitivity ±1.16 ha. Sparse observations triggered review. This query did not replace the saved examples.
 
-The initial Debian runtime was replaced with digest-pinned Wolfi after package upgrades left unfixed vulnerabilities. Candidate Trivy scan identified 39 OS packages and 46 Python packages with zero reported vulnerabilities. The final filesystem rerun included development dependencies and identified licence notices. OpenGrep scanned 108 files with 554 rules and no findings in either mode, subject to standard scanner file-size and directory skips. Security checks do not constitute a guarantee. The Git history bundle contains original tracked prompts for provenance, while the working archive excludes development-only instructions.
+## Earlier measurements and checks
 
-Final Compose build with Wolfi reached healthy state under UID and GID 10001. Local Chrome script passed again against that service. The final Trivy image scan detected 39 OS and 46 Python packages, zero reported vulnerabilities and zero secret findings. No finding exclusions were added. A separate rolling "latest" water query returned HTTP 200 in 8.17 seconds with observations through 6 December 2026. Two usable baseline dates triggered review. All four development rasters reopened as COG with EPSG 32631 or 32632 and nodata -9999. All 16 artifact names matched SHA-256. The 34 unique evidence rows match the three answers.
+The bundled results use the original live API runs. The two river requests took 28.30 and 31.97 seconds. The water request took 0.08 seconds cached and 9.73 seconds on an earlier fresh run. The three results link 34 distinct evidence records and 16 artifacts. Water changed from 0.08 to 0.60 ha within ±0.82 ha sensitivity. Both river sites lacked a supported channel snap and had mismatched rainfall. An additional Limmat request returned two reaches with insufficient zonal coverage. There is no verified positive removal case.
 
-## REQ_01 Location, geometry and request input handling
-- CONSTR_01 Tested — domain and REST tests — One resolver accepts a point (latitude/longitude pair), a polygon, a coordinate string, a GeoJSON geometry or Feature and a WKT string, and converts each into the same normalised geometry type used by the analysis.
-- CONSTR_02 Tested — domain and REST tests — The coordinate-string parser handles more than one notation (for example decimal 'lat, lon' and degrees-minutes-seconds or hemisphere letters), not one fixed pattern. A plain pair is read as latitude, longitude: '45.0100, 10.0100' gives the GeoJSON point [10.01, 45.01] (GeoJSON is longitude first).
-- CONSTR_03 Tested — domain and REST tests — A site_id is resolved to the geometry of that site in the site manifest (the format of the starter pack's data/development_sites.json). A request with neither location nor site_id, and a question request without a question, is rejected with a 4xx response.
-- CONSTR_04 Tested — domain and REST tests — radius_m defaults to 500 when omitted (for a manifest site the site's default_radius_m may be used instead). A value below 50 or above 5,000 is rejected with a 4xx response, or is clamped and the clamping is stated in the response; it is never used silently. The point buffer is computed in metres (projected or geodesic), not in degrees.
-- CONSTR_05 Tested — domain and REST tests — The code creates a point buffer, uses a supplied polygon as given, creates a comparison ring around the analysis zone and accepts named zones (the zones field, named GeoJSON polygons). The response returns the final geometry used as GeoJSON. The request model accepts radius_m, period_before, period_after, event_date, zones, indicators and language and does not reject them as unknown fields.
+The earlier release passed 37 tests at 69% statement coverage. OpenGrep 2.1.0 and Trivy 0.77.0 scanned that revision. Replacing the Debian runtime with Wolfi cleared the reported high-severity image findings. The three-page PDF and 63.6-second recording are local. No hosted video URL or external submission is available.
 
-## REQ_02 REST API endpoints and structured JSON result
-- CONSTR_06 Tested — domain and REST tests — The four endpoints POST /sites, GET /sites/{id}/indicators, POST /ask and GET /sites/{id}/evidence are defined and routed, and each answers with JSON (not 404 or 405 for the path and method). POST /ask runs the analysis; it does not answer 501 'not implemented'.
-- CONSTR_07 Tested — domain and REST tests — The analysis result contains all of: question, geometry, analysis type, periods, values, units, uncertainty, confidence, caveats, evidence and needs_review. Field names may be spelled differently; each item must be present in the response model.
-- CONSTR_08 Tested — domain and REST tests — For river-removal questions the result also contains: barrier status (barrier_status), removal window (removal_window with earliest and latest dates), connected reach geometries (connected_reaches), upstream and downstream measurements, and a flood comparison.
-- CONSTR_09 Tested — domain and REST tests — GET /sites/{id}/indicators returns, for each indicator, the before value, after value, difference, unit, uncertainty and scene count.
-- CONSTR_10 Tested — domain and REST tests — An invalid request (malformed body, wrong type, unknown site id) gets a 4xx response with a JSON error body, not a 500 response or a stack trace.
+## Review matrix
 
-## REQ_03 Map web viewer
-- CONSTR_11 Tested — Chrome and Compose — The viewer loads at the entry URL without a blocking script error and shows a map component and a site-entry form that accepts coordinates, a geometry or a site_id, and a radius. Submitting the form calls POST /sites and the resolved geometry is drawn or listed.
-- CONSTR_12 Tested — Chrome and Compose — A before/after comparison view exists for a site (side by side, swipe or toggle) and is fed by the before and after chips or layers the pipeline produces.
-- CONSTR_13 Tested — Chrome and Compose — An indicator display shows, per indicator, the before and after values, the difference, the unit, the uncertainty and the scene count returned by GET /sites/{id}/indicators.
-- CONSTR_14 Tested — Chrome and Compose — An evidence inspection view lists the evidence records of a result (provider, scene or item ID, capture date) from GET /sites/{id}/evidence.
-- CONSTR_15 Tested — Chrome and Compose — A question box sends the question to POST /ask and shows the answer text, the caveats and the needs_review state.
+IDs refer to the [organizer review](challenge/REVIEW_CONTEXT_UPDATE.md). Live means a provider responded during development. It does not establish accuracy against ground truth.
 
-## REQ_04 Public imagery discovery, quality filtering and comparable periods
-- CONSTR_16 Live — PC and QA tests — The code searches Sentinel-2 L2A, Sentinel-1 (GRD or RTC) and Landsat (a collection covering Landsat 5-9) through a public catalogue or API, by geometry and date range.
-- CONSTR_17 Live — PC and QA tests — Cloud, cloud-shadow and snow pixels are masked using a per-scene quality layer (for example SCL or QA_PIXEL) and scenes with too few usable pixels are dropped.
-- CONSTR_18 Live — PC and QA tests — Before and after scenes are selected from matching seasons (same months or a day-of-year window), not from arbitrary dates within the periods.
-- CONSTR_19 Partial — ERA5 date and grid metadata, no item ID — Hydrological conditions are compared between the periods using rainfall or river-flow data (ERA5, GloFAS, gauge records or an equivalent), and a mismatch is recorded in the result.
-- CONSTR_20 Live — PC and QA tests — Explicit period_before and period_after are used as given. When they are absent the periods are derived by code from the question text or event_date (for example 'since 2020'); no fixed dates are used. The number of usable scenes per period is counted and passed on to the result.
+### REQ_01 Location, geometry and request input handling
 
-## REQ_05 Indicator methods and output units
-- CONSTR_21 Live — PC and QA tests — Water area: MNDWI (green and SWIR bands) or a named equivalent, thresholded to a water mask, reported in hectares computed from pixel area.
-- CONSTR_22 Live proxy — RTC + occurrence + DEM, no event truth — Flood extent: a Sentinel-1 backscatter water classification with permanent water subtracted, reported in hectares.
-- CONSTR_23 Live — PC and QA tests — Vegetation: NDVI (NIR and red bands), reported as an index value and/or as an area in hectares.
-- CONSTR_24 Live — PC and QA tests — Bare or built-up: NDBI (SWIR and NIR bands) or a named equivalent, reported in hectares. Burned area: dNBR (pre-event NBR minus post-event NBR), reported in hectares.
-- CONSTR_25 Live — PC and QA tests — Turbidity / chlorophyll: NDTI and/or NDCI or a named equivalent, reported as an index value.
-- CONSTR_26 Documented — method note — The thresholds used by the indicators are named constants or configuration values, and the formulas and thresholds are listed in the method note or the README.
+| ID | Check | Status | Evidence or limitation |
+| --- | --- | --- | --- |
+| CONSTR_01 | Geometry normalization | Tested | Geometry and API tests |
+| CONSTR_02 | Decimal, hemisphere and DMS coordinates | Tested | Geometry and API tests |
+| CONSTR_03 | Manifest resolution and required inputs | Tested | Geometry and API tests |
+| CONSTR_04 | Radius limits and projected buffers | Tested | Geometry and API tests |
+| CONSTR_05 | Named zones and comparison ring | Tested | Geometry and API tests |
 
-## REQ_06 Change measurement, uncertainty and output artifacts
-- CONSTR_27 Tested — numerical and artifact tests, live benchmark — Each indicator result holds a before value, an after value, their difference, an uncertainty (a value or lower and upper bounds) and a scene count, all computed from the selected scenes.
-- CONSTR_28 Tested — numerical and artifact tests, live benchmark — The uncertainty is computed from the data (for example spread across scenes, threshold sensitivity or mixed-pixel error); it is not a constant or a placeholder.
-- CONSTR_29 Tested — numerical and artifact tests, live benchmark — Change layers are written as Cloud-Optimized GeoTIFF (COG driver or profile with internal tiling and overviews), not as plain GeoTIFF.
-- CONSTR_30 Tested — numerical and artifact tests, live benchmark — Change polygons are derived from the change raster and written as GeoJSON. Before and after visual chips are written as PNG.
-- CONSTR_31 Tested — numerical and artifact tests, live benchmark — Answers and evidence are written as JSONL, and the submission contains generated examples of each output type (.tif, .geojson, .png, .jsonl).
+### REQ_02 REST API endpoints and structured JSON result
 
-## REQ_07 Presence classification, removal status and timing
-- CONSTR_32 Tested — schema and insufficient evidence — Presence status uses only the classes Present, Absent and Uncertain (any letter case). For barrier questions the barrier_status values of the starter pack's answer schema are accepted: present, removed, absent, uncertain, not_applicable.
-- CONSTR_33 Partial — reviewed transitions tested, no supplied independent observations — The class is decided by an explicit rule over observations (imagery-derived measurements over time and/or records). With no supporting observation the result is Uncertain; Present is never the default.
-- CONSTR_34 Partial — reviewed transitions tested, no supplied independent observations — Appearance or disappearance timing is reported as a window bounded by the last observation in the old state and the first observation in the new state. Both dates are capture dates of observations the pipeline retrieved.
-- CONSTR_35 Partial — ROE and OSM live, historical Overpass blocked — Authoritative removal records, map history (for example OpenStreetMap history) or barrier inventories are queried when available and used as supporting evidence. Imagery-derived measurements are stored separately from them, each with its own source.
-- CONSTR_36 Tested — schema and insufficient evidence — The result is Uncertain with needs_review set when the timing cannot be bracketed, when sources conflict or when the object is below the sensor resolution.
+| ID | Check | Status | Evidence or limitation |
+| --- | --- | --- | --- |
+| CONSTR_06 | Four required endpoints | Tested | Geometry and API tests |
+| CONSTR_07 | Structured answer fields | Tested | Geometry and API tests |
+| CONSTR_08 | River-specific answer fields | Tested | Geometry and API tests |
+| CONSTR_09 | Indicator measurements by site | Tested | Geometry and API tests |
+| CONSTR_10 | Invalid requests and unknown IDs | Tested | Geometry and API tests |
 
-## REQ_08 Connected river reaches and before/after hydrological comparison
-- CONSTR_37 Live — EU waterways and ROE, limited geography — River and barrier context is looked up near the request coordinates from EU-Hydro, OpenStreetMap or a national hydrography source by a geometry query. A connected_reaches_file or zones_file from the site manifest may be used for that manifest site, but it is not the only source: the lookup also runs for a request with raw coordinates.
-- CONSTR_38 Partial — terrain-directed trace live, coverage intermittent — Upstream and downstream reaches are told apart using terrain (Copernicus DEM) or the flow direction or topology of the hydrography network, and the reach geometries are part of the result.
-- CONSTR_39 Partial — corridor tests, no confirmed live removal or matched impact — Water extent or a water-level proxy is measured separately for the upstream and the downstream zone, before and after.
-- CONSTR_40 Partial — corridor tests, no confirmed live removal or matched impact — Flood extent before and after is compared using the Sentinel-1 method with permanent water excluded, and channel connectivity before and after is assessed.
-- CONSTR_41 Partial — reviewed transitions tested, no supplied independent observations — The analysis runs when only coordinates and an open period such as 'since 2020' are given: the code handles a missing event_date by estimating the removal window from observations or records.
-- CONSTR_42 Tested — schema and insufficient evidence — The result is Uncertain with needs_review set when river connectivity or the hydrological impact cannot be resolved.
+### REQ_03 Map web viewer
 
-## REQ_09 Question mapping, language-model boundary and causation
-- CONSTR_43 Tested — deterministic response and policy checks — A question is mapped to an analysis type and indicators by code (model tool selection or rules). A question that matches no supported analysis gets an explicit decline, not a best-guess answer.
-- CONSTR_44 Tested — deterministic response and policy checks — Numbers, dates, classes and scene IDs in the structured result are written by the pipeline. No code path copies a model-generated value into those fields, and the answer text is built from or checked against the pipeline result.
-- CONSTR_45 Tested — deterministic response and policy checks — For causal questions (for example 'did the removal cause more flooding?') the answer reports the observed association and its uncertainty. A rule or prompt instruction in the code prevents stating that the removal caused the change, and causal_conclusion is never set to supported_by_external_evidence from timing alone.
-- CONSTR_46 Tested — deterministic response and policy checks — The system declines or explains when a request is unreasonable: the object is smaller than the sensor resolution, no data exists for the period (for example before the sensor was launched) or too little time has passed.
-- CONSTR_47 Partial — English and Spanish summaries, technical diagnostics in English — The plain-language answer includes the values with units, the periods, the source identifiers or dates and the caveats. The language field is honoured, with English as default.
+| ID | Check | Status | Evidence or limitation |
+| --- | --- | --- | --- |
+| CONSTR_11 | Local map and study area | Tested | Chrome and Compose |
+| CONSTR_12 | Before and after chips | Tested | Chrome and Compose |
+| CONSTR_13 | Measurement table | Tested | Chrome and Compose |
+| CONSTR_14 | Evidence inspection | Tested | Chrome and Compose |
+| CONSTR_15 | Question and answer flow | Tested | Chrome and Compose |
 
-## REQ_10 needs_review, confidence and insufficient-evidence behaviour
-- CONSTR_48 Tested — schema and insufficient evidence — needs_review is set by code in each of these seven cases: low confidence, too few valid scenes, unresolved river connectivity, object below resolution, conflicting sources, unmatched hydrological conditions, insufficient support for a claimed removal date.
-- CONSTR_49 Tested — schema and insufficient evidence — Confidence is computed from properties of the evidence (for example scene count, agreement between sources, uncertainty) and mapped to bands (low, medium, high in the starter pack's answer schema); it is not a constant.
-- CONSTR_50 Tested — schema and insufficient evidence — Conflicting or missing evidence is listed in the caveats of the result and is not dropped.
-- CONSTR_51 Tested — schema and insufficient evidence — When no usable observations are found, the code returns an insufficient-evidence result (status Uncertain where the question has a status, otherwise low confidence and no measurements; needs_review set; a caveat that says why); it does not return zero-valued measurements as if they were measured.
-- CONSTR_52 Tested — schema and insufficient evidence — When a data source cannot be reached or returns nothing, the code returns an explicit error or an insufficient-evidence result of that form. No fallback path fills in default, sample, mock or model-generated measurements, dates or scene IDs.
+### REQ_04 Public imagery discovery, quality filtering and comparable periods
 
-## REQ_11 Evidence traceability
-- CONSTR_53 Verified — schemas and ID links for satellite outputs — An evidence record contains all of: provider, collection, scene or item ID (item_id), capture date, bands, role, licence and attribution. The starter pack's evidence schema requires fewer fields; the challenge requires all eight.
-- CONSTR_54 Verified — schemas and ID links for satellite outputs — Each reported value references the evidence records (by ID) of the scenes or records it was computed from.
-- CONSTR_55 Verified — schemas and ID links for satellite outputs — Scene or item IDs and capture dates in evidence records are copied from the catalogue responses; no code generates, formats or fills in placeholder IDs or dates (for example the starter pack's SYNTHETIC_ITEM_ID or syn_ev_001).
-- CONSTR_56 Verified — schemas and ID links for satellite outputs — GET /sites/{id}/evidence returns the evidence records of the site's results.
-- CONSTR_57 Verified — schemas and ID links for satellite outputs — The JSONL outputs delivered in the submission contain evidence records with these fields.
+| ID | Check | Status | Evidence or limitation |
+| --- | --- | --- | --- |
+| CONSTR_16 | Sentinel-2, Sentinel-1 and Landsat search | Live | Planetary Computer and quality masks |
+| CONSTR_17 | Quality masks | Live | Planetary Computer and quality masks |
+| CONSTR_18 | Seasonal matching | Live | Planetary Computer and quality masks |
+| CONSTR_19 | Rainfall comparison | Partial | ERA5 date and grid metadata, no item ID |
+| CONSTR_20 | Explicit and inferred periods | Live | Planetary Computer and quality masks |
 
-## REQ_12 Generalisation to unseen sites and periods
-- CONSTR_58 Implemented — shared pipeline and cache tests — No hard-coded answers: no table, file or branch maps a site ID, coordinates or a question ID to an answer value, class or date that the code returns, and no code path reads the reference answers or the example answers of the starter pack to build a response.
-- CONSTR_59 Implemented — shared pipeline and cache tests — No location-specific branches: no condition on a site ID, place name or coordinate range, and no per-site thresholds or tuning files.
-- CONSTR_60 Implemented — shared pipeline and cache tests — No fixed period frames: the before and after dates always come from the request or are derived from it.
-- CONSTR_61 Implemented — shared pipeline and cache tests — A request with raw coordinates runs through the same analysis code path as a manifest site. site_id only loads that site's manifest inputs (geometry, default radius, zones file, connected-reaches file).
-- CONSTR_62 Implemented — shared pipeline and cache tests — A cache, if present, is keyed by the request parameters (geometry, periods, indicators) and filled by real retrieval and analysis. A cache miss triggers retrieval and analysis, and shipped precomputed results are not returned for new requests.
+### REQ_05 Indicator methods and output units
 
-## REQ_13 Deployment, security, tests, documentation and deliverables
-- CONSTR_63 Verified — non-root Docker Compose — A Docker Compose file starts the API and the web viewer with docker compose up. The images use Python 3.11 or later and need no GPU (no CUDA base image or GPU-only dependency).
-- CONSTR_64 Implemented — no credentials required — Credentials are read from environment variables. No API key, token or password is present in the code, the compose file or a committed .env file; an example file with placeholders is acceptable.
-- CONSTR_65 Passed — pytest — Automated tests written by the submitter, with real assertions, cover all three areas: indicator calculations, JSON schemas and unknown-site handling.
-- CONSTR_66 Documented — README and inventories, no legal audit — The README covers setup, providers, environment variables, resources, runtime and licences, and the submission lists every dataset, model, library and service it uses with its licence.
-- CONSTR_67 Documented — method note — A method note of at most four pages documents the sources, formulas, thresholds and known failure cases, and describes the river-connectivity and removal analysis.
-- CONSTR_68 Partial — three live answers, relative local video link only — The submission includes results for the development sites, a link to a demonstration video and an answer file in JSONL with one record for every question in data/development_questions.jsonl (when that file is not in the submission, check only that the answer file has records with these fields). Each record has question_id, answer, confidence, needs_review and evidence (the required fields of schemas/answer.schema.json) and the file is not a copy of examples/sample_submission.jsonl.
+| ID | Check | Status | Evidence or limitation |
+| --- | --- | --- | --- |
+| CONSTR_21 | Water area | Live | Planetary Computer and quality masks |
+| CONSTR_22 | Radar flood extent | Live proxy | RTC + occurrence + DEM, no event truth |
+| CONSTR_23 | NDVI | Live | Planetary Computer and quality masks |
+| CONSTR_24 | Bare or built area | Live | Planetary Computer and quality masks |
+| CONSTR_25 | Turbidity and chlorophyll proxies | Live | Planetary Computer and quality masks |
+| CONSTR_26 | Thresholds | Documented | Method note |
+
+### REQ_06 Change measurement, uncertainty and output artifacts
+
+| ID | Check | Status | Evidence or limitation |
+| --- | --- | --- | --- |
+| CONSTR_27 | Change and units | Tested | numerical and artifact tests, live benchmark |
+| CONSTR_28 | Sensitivity | Tested | numerical and artifact tests, live benchmark |
+| CONSTR_29 | Cloud-optimized GeoTIFF | Tested | numerical and artifact tests, live benchmark |
+| CONSTR_30 | Gain and loss polygons | Tested | numerical and artifact tests, live benchmark |
+| CONSTR_31 | JSONL results | Tested | numerical and artifact tests, live benchmark |
+
+### REQ_07 Presence classification, removal status and timing
+
+| ID | Check | Status | Evidence or limitation |
+| --- | --- | --- | --- |
+| CONSTR_32 | Presence classes | Tested | schema and insufficient evidence |
+| CONSTR_33 | Independent presence evidence | Partial | reviewed transitions tested, no supplied independent observations |
+| CONSTR_34 | Transition window | Partial | reviewed transitions tested, no supplied independent observations |
+| CONSTR_35 | Removal records and map history | Partial | ROE and OSM live, historical Overpass blocked |
+| CONSTR_36 | Uncertain presence | Tested | schema and insufficient evidence |
+
+### REQ_08 Connected river reaches and before/after hydrological comparison
+
+| ID | Check | Status | Evidence or limitation |
+| --- | --- | --- | --- |
+| CONSTR_37 | Local hydrography and barriers | Live | EU waterways and ROE, limited geography |
+| CONSTR_38 | Connected upstream and downstream reaches | Partial | terrain-directed trace live, coverage intermittent |
+| CONSTR_39 | Reach water and width | Partial | corridor tests, no confirmed live removal or matched impact |
+| CONSTR_40 | Reach flood comparison | Partial | corridor tests, no confirmed live removal or matched impact |
+| CONSTR_41 | Analysis without an established removal date | Partial | reviewed transitions tested, no supplied independent observations |
+| CONSTR_42 | Unresolved connectivity | Tested | schema and insufficient evidence |
+
+### REQ_09 Question mapping, language-model boundary and causation
+
+| ID | Check | Status | Evidence or limitation |
+| --- | --- | --- | --- |
+| CONSTR_43 | Question planning | Tested | deterministic response and policy checks |
+| CONSTR_44 | Traceable quantities | Tested | deterministic response and policy checks |
+| CONSTR_45 | Causal limitations | Tested | deterministic response and policy checks |
+| CONSTR_46 | Unsupported questions | Tested | deterministic response and policy checks |
+| CONSTR_47 | Response language | Partial | English and Spanish summaries, technical diagnostics in English |
+
+### REQ_10 needs_review, confidence and insufficient-evidence behaviour
+
+| ID | Check | Status | Evidence or limitation |
+| --- | --- | --- | --- |
+| CONSTR_48 | Review flags | Tested | schema and insufficient evidence |
+| CONSTR_49 | Confidence rules | Tested | schema and insufficient evidence |
+| CONSTR_50 | Conflicts and caveats | Tested | schema and insufficient evidence |
+| CONSTR_51 | No usable observations | Tested | schema and insufficient evidence |
+| CONSTR_52 | Provider failures | Tested | schema and insufficient evidence |
+
+### REQ_11 Evidence traceability
+
+| ID | Check | Status | Evidence or limitation |
+| --- | --- | --- | --- |
+| CONSTR_53 | Evidence fields | Verified | schemas and ID links for satellite outputs |
+| CONSTR_54 | Measurement references | Verified | schemas and ID links for satellite outputs |
+| CONSTR_55 | Source IDs and acquisition dates | Verified | schemas and ID links for satellite outputs |
+| CONSTR_56 | Evidence API | Verified | schemas and ID links for satellite outputs |
+| CONSTR_57 | Delivered JSONL | Verified | schemas and ID links for satellite outputs |
+
+### REQ_12 Generalisation to unseen sites and periods
+
+| ID | Check | Status | Evidence or limitation |
+| --- | --- | --- | --- |
+| CONSTR_58 | No answer lookup | Implemented | shared pipeline and cache tests |
+| CONSTR_59 | No site-specific branching | Implemented | shared pipeline and cache tests |
+| CONSTR_60 | Date independence | Implemented | shared pipeline and cache tests |
+| CONSTR_61 | Raw coordinates and registered sites | Implemented | shared pipeline and cache tests |
+| CONSTR_62 | Cache separation | Implemented | shared pipeline and cache tests |
+
+### REQ_13 Deployment, security, tests, documentation and deliverables
+
+| ID | Check | Status | Evidence or limitation |
+| --- | --- | --- | --- |
+| CONSTR_63 | Compose startup | Verified | non-root Docker Compose |
+| CONSTR_64 | Credential handling | Implemented | no credentials required |
+| CONSTR_65 | Automated assertions | Passed | pytest |
+| CONSTR_66 | Setup and licensing | Documented | README and inventories, no legal audit |
+| CONSTR_67 | Method note | Documented | Method note |
+| CONSTR_68 | Results and video | Partial | three live answers, relative local video link only |

@@ -7,20 +7,19 @@ from scipy.ndimage import label
 from shapely.geometry import LineString, Point, mapping
 from shapely.ops import substring
 
-from .analysis import measure, mosaic
+from .analysis import measure
 from .contracts import validators
 from .geometry import project
+from .observations import mosaic
 from .provider import DEM, OSM, SOURCE_ERRORS, Grid, Missing, evidence
 
 
-def record(el, role):
+def record(element, role):
     return evidence(
         "OpenStreetMap",
-        "OSM history"
-        if os.getenv("ENABLE_OVERPASS") == "1"
-        else "Esri OSM Waterways Europe",
-        str(el["id"]),
-        el["timestamp"],
+        "OSM history" if os.getenv("ENABLE_OVERPASS") == "1" else "Esri OSM Waterways Europe",
+        str(element["id"]),
+        element["timestamp"],
         ["waterway"],
         role,
         "ODbL-1.0",
@@ -70,9 +69,7 @@ def trace(lines, point, height, limit):
     if not edges or edges[0][0] > 50:
         raise Missing("No terrain-supported channel within 50 m")
     _, a, b = edges[0]
-    if any(
-        d < edges[0][0] + 5 and not {a, b}.intersection((x, y)) for d, x, y in edges[1:]
-    ):
+    if any(d < edges[0][0] + 5 and not {a, b}.intersection((x, y)) for d, x, y in edges[1:]):
         raise Missing("Ambiguous barrier snap")
     if not nx.is_directed_acyclic_graph(
         graph.subgraph(nx.node_connected_component(graph.to_undirected(), a))
@@ -86,9 +83,7 @@ def trace(lines, point, height, limit):
         while LineString(path).length < limit:
             if graph.in_degree(node) > 1 or graph.out_degree(node) > 1:
                 raise Missing("Ambiguous confluence")
-            neighbours = list(
-                graph.predecessors(node) if up else graph.successors(node)
-            )
+            neighbours = list(graph.predecessors(node) if up else graph.successors(node))
             if not neighbours:
                 break
             node = neighbours[0]
@@ -100,13 +95,13 @@ def trace(lines, point, height, limit):
     return {"upstream": walk(a, True), "downstream": walk(b, False)}
 
 
-def waterways(p, query):
+def waterways(provider, query):
     if os.getenv("ENABLE_OVERPASS") == "1":
-        return p.get(OSM, {"data": query})["elements"]
-    response = p.get(
+        return provider.get(OSM, {"data": query})["elements"]
+    response = provider.get(
         "https://services-eu1.arcgis.com/zci5bUiJ8olAal7N/arcgis/rest/services/OpenStreetMap_Waterways_for_Europe/FeatureServer/0/query",
         {
-            "geometry": ",".join(map(str, p.bounds)),
+            "geometry": ",".join(map(str, provider.bounds)),
             "geometryType": "esriGeometryEnvelope",
             "inSR": 4326,
             "outSR": 4326,
@@ -126,9 +121,7 @@ def waterways(p, query):
             continue
         geom = feature["geometry"]
         for line in (
-            [geom["coordinates"]]
-            if geom["type"] == "LineString"
-            else geom["coordinates"]
+            [geom["coordinates"]] if geom["type"] == "LineString" else geom["coordinates"]
         ):
             elements.append(
                 {
@@ -143,10 +136,10 @@ def waterways(p, query):
     return elements
 
 
-def inventory(p, site, result, ev):
+def inventory(provider, site, result, references):
     from defusedxml.ElementTree import fromstring
 
-    data = p.get(
+    data = provider.get(
         "https://services.sandre.eaufrance.fr/geo/obs",
         {
             "service": "WFS",
@@ -155,7 +148,7 @@ def inventory(p, site, result, ev):
             "typeName": "sa:ObstEcoul_all",
             "maxFeatures": 60,
             "srsName": "EPSG:4326",
-            "bbox": ",".join(map(str, p.bounds)) + ",EPSG:4326",
+            "bbox": ",".join(map(str, provider.bounds)) + ",EPSG:4326",
         },
         xml=True,
     )
@@ -167,7 +160,7 @@ def inventory(p, site, result, ev):
         coords = feature.findtext(".//{*}Point/{*}coordinates")
         point = Point(*map(float, coords.split(",")))
         if project(point, 4326, site["crs"]).distance(
-            project(p.point, 4326, site["crs"])
+            project(provider.point, 4326, site["crs"])
         ) > min(site["radius_m"], 150):
             continue
         item = feature.findtext("{*}CdObstEcoul")
@@ -180,54 +173,52 @@ def inventory(p, site, result, ev):
             ["LbEtOuvrage"],
             "inventory update",
             "Licence Ouverte 2.0",
-            "OFB / Sandre, R?f?rentiel des obstacles ? l??coulement",
+            "OFB / Sandre, Référentiel des obstacles à l’écoulement",
         )
-        ev.append(ref)
-        hits.append(
-            (point, {"recorded_state": state, "evidence_ids": [ref["evidence_id"]]})
-        )
+        references.append(ref)
+        hits.append((point, {"recorded_state": state, "evidence_ids": [ref["evidence_id"]]}))
     if hits:
         result["removal_window"]["inventory"] = [row for _, row in hits]
     return [point for point, _ in hits]
 
 
-def context(p, s, result, notes, ev):
+def context(provider, site, result, notes, references):
     try:
-        hits = inventory(p, s, result, ev)
+        hits = inventory(provider, site, result, references)
         if hits:
             notes.append("Inventory update dates do not date physical removal.")
     except SOURCE_ERRORS:
         notes.append("National inventory unavailable.")
         hits = []
-    x, y = p.point.coords[0]
-    rad = s["radius_m"]
-    query = f'[out:json][timeout:12];nwr(around:{rad},{y},{x})[~"^(removed:|demolished:)?waterway$"~"^(river|stream|dam|weir)$"];out meta geom;'
-    elements = waterways(p, query)
+    x, y = provider.point.coords[0]
+    radius = site["radius_m"]
+    query = f'[out:json][timeout:12];nwr(around:{radius},{y},{x})[~"^(removed:|demolished:)?waterway$"~"^(river|stream|dam|weir)$"];out meta geom;'
+    elements = waterways(provider, query)
     lines = []
     barriers = []
-    crs = s["crs"]
-    center = project(p.point, 4326, crs)
-    for el in elements:
-        if el["type"] == "relation":
+    crs = site["crs"]
+    center = project(provider.point, 4326, crs)
+    for element in elements:
+        if element["type"] == "relation":
             continue
-        if not el.get("timestamp") or not validators[
-            "evidence"
-        ].format_checker.conforms(el["timestamp"], "date-time"):
+        if not element.get("timestamp") or not validators["evidence"].format_checker.conforms(
+            element["timestamp"], "date-time"
+        ):
             if "Non-ISO waterway timestamps excluded." not in notes:
                 notes.append("Non-ISO waterway timestamps excluded.")
             continue
         g = (
-            Point(el["lon"], el["lat"])
-            if el["type"] == "node"
-            else LineString([(n["lon"], n["lat"]) for n in el["geometry"]])
+            Point(element["lon"], element["lat"])
+            if element["type"] == "node"
+            else LineString([(n["lon"], n["lat"]) for n in element["geometry"]])
         )
         g = project(g, 4326, crs)
-        if el["tags"].get("waterway") in ("river", "stream"):
+        if element["tags"].get("waterway") in ("river", "stream"):
             if g.geom_type == "LineString":
                 lines.append(g)
-                ev.append(record(el, "hydrography"))
-        elif g.distance(center) < min(rad, 150):
-            barriers.append((g, el))
+                references.append(record(element, "hydrography"))
+        elif g.distance(center) < min(radius, 150):
+            barriers.append((g, element))
     target = center
     if len(hits) > 1:
         raise Missing("Multiple inventory matches")
@@ -236,11 +227,11 @@ def context(p, s, result, notes, ev):
     if len(barriers) > 1:
         raise Missing("Multiple plausible barriers")
     if barriers:
-        g, el = barriers[0]
+        g, element = barriers[0]
         if hits and target.distance(g) > 50:
             raise Missing("Conflicting map and inventory locations")
         target = g.centroid
-        ev.append(record(el, "barrier candidate"))
+        references.append(record(element, "barrier candidate"))
         if g.length < 40:
             notes.append("Barrier size unknown or below two optical pixels.")
         try:
@@ -249,8 +240,8 @@ def context(p, s, result, notes, ev):
             history = []
             for period in ("before", "after"):
                 day = result["periods"][period]["end"]
-                query = f"""[out:json][timeout:10][date:"{day}T00:00:00Z"];{el["type"]}({int(el["id"])});out meta;"""
-                history.extend(p.get(OSM, {"data": query})["elements"])
+                query = f"""[out:json][timeout:10][date:"{day}T00:00:00Z"];{element["type"]}({int(element["id"])});out meta;"""
+                history.extend(provider.get(OSM, {"data": query})["elements"])
             records = []
             for version in history:
                 tags = version.get("tags", {})
@@ -261,7 +252,7 @@ def context(p, s, result, notes, ev):
                 ]:
                     if tags.get(tag) in ("dam", "weir"):
                         e = record(version, "map history")
-                        ev.append(e)
+                        references.append(e)
                         records.append((version["timestamp"], state, e["evidence_id"]))
             status, window = transition(records)
             result["removal_window"]["map_history"] = {
@@ -272,18 +263,16 @@ def context(p, s, result, notes, ev):
         except SOURCE_ERRORS:
             notes.append("OSM version history unavailable.")
     elif not hits:
-        notes.append(
-            "No unique mapped barrier. Reaches refer to the requested location only."
-        )
-    grid = Grid(s, 30)
-    out = mosaic(p, p.search(DEM), "terrain", grid, ["data"])
+        notes.append("No unique mapped barrier. Reaches refer to the requested location only.")
+    grid = Grid(site, 30)
+    out = mosaic(provider, provider.search(DEM), "terrain", grid, ["data"])
     if not lines:
         raise Missing("No mapped river or stream returned")
     if not out:
         raise Missing("Missing terrain coverage")
     layers, refs = out
     dem = layers["data"]
-    ev.extend(refs)
+    references.extend(refs)
 
     def height(xy):
         col, row = ~grid.transform * xy
@@ -302,35 +291,32 @@ def context(p, s, result, notes, ev):
             for g in getattr(clipped, "geoms", [clipped])
             if g.geom_type == "LineString" and g.length > 0
         )
-    reaches = trace(pieces, target, height, min(rad, 1500))
+    reaches = trace(pieces, target, height, min(radius, 1500))
     result["connected_reaches"] = dict(
         direction="OSM topology and DEM endpoint drop",
         zones={
             name: mapping(
-                project(
-                    line.buffer(60, cap_style="flat").intersection(grid.area), crs, 4326
-                )
+                project(line.buffer(60, cap_style="flat").intersection(grid.area), crs, 4326)
             )
             for name, line in reaches.items()
         },
-        evidence_ids=[e["evidence_id"] for e in ev],
+        evidence_ids=[e["evidence_id"] for e in references],
         **{k: mapping(project(v, crs, 4326)) for k, v in reaches.items()},
     )
     return reaches
 
 
-def zonal(result, reaches, k, g, pair):
+def zonal(result, reaches, indicator, grid, pair):
     zones = {
-        name: g.inside(line.buffer(60, cap_style="flat"))
-        for name, line in reaches.items()
+        name: grid.inside(line.buffer(60, cap_style="flat")) for name, line in reaches.items()
     }
     for name, mask in zones.items():
         entry = result["upstream_downstream_measurements"].setdefault(name, {})
         try:
-            value, *_ = measure(k, pair, g, mask)
+            value, *_ = measure(indicator, pair, grid, mask)
         except Missing:
             result["caveats"].append(
-                f"{name} {k} incomplete. Too few common pixels in the reach."
+                f"{name} {indicator} incomplete. Too few common pixels in the reach."
             )
             continue
         value["evidence_ids"] = list(
@@ -339,34 +325,31 @@ def zonal(result, reaches, k, g, pair):
                 + result.get("connected_reaches", {}).get("evidence_ids", [])
             )
         )
-        entry[k] = value
-        if k == "water":
+        entry[indicator] = value
+        if indicator == "water":
             entry["inundation_width_m"] = {
-                side: value[side] * 10000 / reaches[name].length
-                for side in ["before", "after"]
+                side: value[side] * 10000 / reaches[name].length for side in ["before", "after"]
             }
             entry["inundation_width_m"]["evidence_ids"] = value["evidence_ids"]
-    if k == "water":
-        row, x, y = measure(k, pair, g)
+    if indicator == "water":
+        row, baseline, follow_up = measure(indicator, pair, grid)
 
-        def connected(a):
-            corridor = g.inside(
-                reaches["upstream"].union(reaches["downstream"]).buffer(60)
-            )
-            labels, _ = label((a == 1) & corridor)
+        def connected(water):
+            corridor = grid.inside(reaches["upstream"].union(reaches["downstream"]).buffer(60))
+            labels, _ = label((water == 1) & corridor)
             ends = [
-                set(labels[g.inside(Point(line.coords[-1]).buffer(45))]) - {0}
+                set(labels[grid.inside(Point(line.coords[-1]).buffer(45))]) - {0}
                 for line in reaches.values()
             ]
             if not all(ends):
                 return None
             if ends[0] & ends[1]:
                 return True
-            return False if np.isfinite(a[corridor & g.mask]).all() else None
+            return False if np.isfinite(water[corridor & grid.mask]).all() else None
 
         result["upstream_downstream_measurements"]["water_path"] = {
-            "before": connected(x),
-            "after": connected(y),
+            "before": connected(baseline),
+            "after": connected(follow_up),
             "evidence_ids": row["evidence_ids"]
             + result.get("connected_reaches", {}).get("evidence_ids", []),
         }

@@ -37,9 +37,7 @@ with sync_playwright() as pw:
     page.locator("figure img").first.wait_for()
     pause(5)
     page.locator("article").scroll_into_view_if_needed()
-    page.locator("article h2").first.evaluate(
-        "(el)=>el.scrollIntoView({behavior:'smooth'})"
-    )
+    page.locator("article h2").first.evaluate("(el)=>el.scrollIntoView({behavior:'smooth'})")
     pause(7)
     page.locator("article summary").last.click()
     page.locator("article details").last.evaluate(
@@ -63,9 +61,7 @@ with sync_playwright() as pw:
     page.locator(".saved").wait_for()
     pause(6)
     page.locator("article details").first.locator("summary").first.click()
-    page.locator("article h2").first.evaluate(
-        "(el)=>el.scrollIntoView({behavior:'smooth'})"
-    )
+    page.locator("article h2").first.evaluate("(el)=>el.scrollIntoView({behavior:'smooth'})")
     pause(7)
     ctx.close()
     video.save_as(Path("submission/demo.webm"))

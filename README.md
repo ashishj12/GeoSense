@@ -1,58 +1,70 @@
-# GeoSense · Satellite change analysis
+# GeoSense
 
-Run `docker compose up --build` from this directory. Open [the viewer](http://127.0.0.1:8000/) or [health](http://127.0.0.1:8000/health). Use Docker Compose v2 with Linux containers, 4 CPUs and 16 GB RAM. The first build needs access to Docker Hub, Chainguard’s public Wolfi registry and package repository, PyPI and npm. No GPU, account, key or model is required. Stop with `docker compose down`. The named store survives restarts.
+Compare satellite observations of the same place across two periods. Each measurement includes the dates, source scenes, usable coverage and an estimate of how sensitive the result is to the method.
 
-## Review in five minutes
+## Run locally
 
-1. Select **Load water example**, preview the area and run it. The example fills in the question and location. A new analysis queries remote providers unless a recent eligible result is cached.
-2. Inspect the dates, sensitivity, chips and evidence. The example's small positive change was within sensitivity. A zero measured area means no qualifying pixels in the supported footprint. No observations means no measurement.
-3. Use **Saved development runs** to inspect the bundled dated outputs independently of the live API. For air-gapped review after building, set OFFLINE=1 in the shell and restart Compose. A new request in that mode returns a reviewable lack of evidence. All viewer assets are served locally. Refreshing the page requires the local server.
-4. Enter another location and ask "What is the latest water area?" for a rolling comparison. The API processes requests on demand. Satellite acquisitions are periodic and publication can lag. It does not stream live video. Clicking the map fills coordinates. High zoom uses a local grid.
-5. [Play the local demo](./demo.webm) or inspect [the three-page method note](./method-note.pdf). The demo is a silent recording of the running app including health, a water analysis, source records, invalid input, review and a saved run. The link file is relative to the ZIP. No hosted URL is supplied.
+Use Docker Compose v2 with Linux containers, 4 CPUs and 16 GB of RAM. The first build downloads public images and dependencies. You don’t need an API key or GPU.
 
-## API
+```sh
+docker compose up -d --build --wait
+```
 
-```bash
+Open [GeoSense](http://127.0.0.1:8000). Choose **Load water example**, **Preview area**, then **Run analysis**. Open **Evidence** to see which scenes contributed. For an example without provider access, open **Saved development runs**. The [demo](submission/demo.webm) shows both workflows.
+
+**How recent is the result?** Ask “What is the latest water area?” to compare the last 45 days with the same period a year earlier. GeoSense queries published satellite scenes on demand. Revisit schedules, publication delays and clouds limit freshness. Check the capture dates before interpreting a change.
+
+## Query the API
+
+```sh
 curl -H 'Content-Type: application/json' -d '{"location":[45.01,10.01],"radius_m":1000}' http://127.0.0.1:8000/sites
-curl -H 'Content-Type: application/json' -d '{"site_id":"dev_site_001","question":"Compare upstream and downstream water since 2020."}' http://127.0.0.1:8000/ask
+curl -H 'Content-Type: application/json' -d '{"site_id":"dev_site_001","question":"What is the latest water area?"}' http://127.0.0.1:8000/ask
 curl http://127.0.0.1:8000/sites/dev_site_001/indicators
 curl http://127.0.0.1:8000/sites/dev_site_001/evidence
 ```
 
-Use one of location or site_id. Decimal pairs, arrays and hemisphere or DMS strings use latitude first. GeoJSON Point, Polygon, MultiPolygon and Feature, and WKT use longitude first. Use named zones with name and polygon geometry inside the area. Up to 16 zones. Radius is 50-5000 m, default 500 m or manifest default. POST /sites returns area, ring, original location, zones and site_id. POST /ask accepts canonical fields, returns the answer directly and identifies the site in X-Site-ID. GET routes read the latest persisted analysis for that identifier. GET /artifacts/{name} uses SHA-256 filenames. GET /reports returns the saved runs only. See /openapi.json and [canonical contracts](schemas/).
+- Pass a site ID or a location. Pairs take latitude first. WKT and GeoJSON take longitude first. A point uses a 500 m radius by default, or the site’s manifest radius. Allowed radii range from 50 to 5,000 m.
+- Set `period_before` and `period_after` to years or ISO date ranges such as `2020-06-01/2020-08-31`. Use overlapping calendar months. Without dates, GeoSense compares the last two complete years available for the site.
+- Keep the full response from `POST /ask` for a specific run. Both site GET routes return the latest result for that site. See the [schemas](schemas/) and [OpenAPI definition](http://127.0.0.1:8000/openapi.json).
 
-Dates accept a year, ISO day, start/end ISO range or object with start and end. Explicit period fields override inference. Use matching months. "Since 2020" compares the preceding year with the latest complete year, capped by the manifest end. The default compares the last two complete years. "After 2019" starts with 2019. Event dates use adjacent years. "Latest" compares a 45-day lookback with one year earlier. Available imagery and selected dates determine the measurements. Use water, flood, vegetation, built, burn, turbidity and chlorophyll as indicator names. English and basic Spanish summaries use deterministic rules. Technical caveats remain in English.
+## Interpret a result
 
-## Interpretation
+GeoSense matches seasons and compares common valid pixels in a local UTM grid. Optical scenes come from Sentinel-2 or Landsat through Microsoft Planetary Computer. The table uses D(a,b) = (a − b) / (a + b).
 
-The [method note](method-note.pdf) details selection, masking, common UTM grids, formulas, thresholds and confidence. The implementation uses Microsoft Planetary Computer Sentinel-2 L2A, Sentinel-1 RTC, Landsat C2 L2, JRC occurrence and Copernicus DEM. It also queries Open-Meteo ERA5, Sandre ROE and an Esri OSM waterway layer covering Europe. See [data terms](DATA_AND_LICENSES.md) and [dependencies](LIBRARIES.md).
+| Indicator | Measurement |
+| --- | --- |
+| Water | Hectares with D(green, SWIR1) > 0 |
+| Vegetation | Mean D(NIR, red) |
+| Bare or built land | Hectares with D(SWIR1, NIR) > 0 and NDVI < 0.3 outside water |
+| Burn candidates | Hectares where D(NIR, SWIR2) falls by more than 0.1 from baseline |
+| Turbidity and chlorophyll | Water-only D(red, green) and D(red edge, red). Both are uncalibrated indices. |
+| Flood proxy | Sentinel-1 VV below −17 dB, JRC water occurrence below 90% and Copernicus DEM slope below 0.15 |
 
-D(a,b) = (a-b)/(a+b). Water uses D(green,SWIR1)>0, vegetation averages D(NIR,red), built uses D(SWIR1,NIR)>0 excluding water and NDVI >=0.3. Burn candidates exceed 0.1 pre minus post D(NIR,SWIR2). The pre self-reference for burn is zero. Water-only D(red,green) and D(red edge,red) are relative indices. Radar uses median-filtered VV below -17 dB excluding >=90% permanent water and terrain slopes >=0.15. Areas are hectares. Dates used are unique observation days. Uncertainty is a sensitivity estimate. The output directory deduplicates identical files, including empty change polygon collections. Positive change means after minus before.
+Read the change alongside its sensitivity. In the saved water example, the increase of 0.52 ha falls within the 0.82 ha sensitivity estimate. The available observations leave the direction of change unresolved.
 
-The two river questions resolved neither a supported snap within 50 m nor independent removal timing. Their results refer to the whole study area. Missing reaches, flat terrain, narrow channels and unmatched rainfall preclude firm conclusions. Summer composites may miss floods. The DEM slope screen is approximate. Orbit matching does not guarantee identical incidence angles. The static historical JRC layer can bias earlier dates. Long explicit periods are sampled, not exhaustively searched. Site categories, fixture polygons and sample answers supply no labels. No reviewed removal validation split was delivered.
+River analysis combines mapped channels, elevation, Sandre inventory records and seven days of ERA5 rainfall via Open-Meteo. Both supplied river cases lack a reliable channel match and independent removal dates. Their whole-area measurements cannot establish a removal effect. See the [method note](submission/method-note.pdf), [source terms](docs/DATA_AND_LICENSES.md) and [library licences](docs/LIBRARIES.md).
 
-To supply independent observations, an operator can add a GeoJSON FeatureCollection at data/reviewed_observations.geojson before building. Each feature needs a located geometry and properties object_id, category (presence or river_barrier_removal), reviewed (true), state (Present or Absent), and evidence conforming to the original evidence schema. Include only independently verified dated observations. The service searches within 50 m, rejects ambiguous objects, and uses last old and first new observation dates. Map edits and inventory updates provide context only. No independent dataset ships. No statement of causation is supported.
+## Operate the service
 
-## Configuration and resources
+Live requests share study bounds and dates with providers. Use public locations. For offline review, copy [.env.example](.env.example) to a new `.env`, set `OFFLINE=1` and rerun Compose. New requests without observations return a review flag. The server still serves the map, saved reports and downloads.
 
-See .env.example. Compose passes OFFLINE (0), ENABLE_OVERPASS (0), MAX_SCENES_PER_PERIOD (3, capped at 6), MAX_PIXELS (500000), MAX_AREA_KM2 (100) and ANALYSIS_TIMEOUT_SECONDS (150). Overpass and historical snapshots require permission from that service. Leave disabled on blocked networks. Provider hosts are fixed. Live queries disclose study bounds and dates to the listed providers. Use only public locations. Two simultaneous analyses are allowed. The deadline limits new work. An in-flight GDAL operation can outlast it. Use a smaller area or narrower matching windows after a timeout.
+The defaults allow two concurrent analyses, 100 km², 500,000 pixels, three scenes per period and 150 seconds to start work. Historical Overpass queries are disabled. Eligible changes are cached for 15 minutes. The Docker volume retains site results and artifacts after `docker compose down`. Monitor free space.
 
-CACHE_DIR defaults to .local outside Docker and /store inside it. SQLite stores sites and latest results. Eligible successful change requests cache for 15 minutes by site, dates, question, indicators, language and method configuration. IDs are regenerated or preserved per request. The cache is capped at 128 entries. Latest results and content-addressed artifacts remain until the operator retires the store. Monitor disk space. The viewer uses a 180 s client timeout. Stop waiting does not cancel server work.
+The three development requests took 28.30 s, 31.97 s and 0.08 s on the original host run. The last used the cache and took 9.73 s in an earlier fresh run. If a request times out, try a smaller area and shorter matching seasons. Check [health](http://127.0.0.1:8000/health) and `docker compose logs api` for startup failures.
 
-Measured host TestClient times on the supplied requests were 28.30 s, 31.97 s and 0.08 s (third warm, 9.73 s in an earlier retrieval). Network conditions vary. No guaranteed latency or ground-truth accuracy claim. See [verification log](IMPLEMENTATION_STATUS.md).
+## Develop and verify
 
-## Local development
+Use Python 3.12 in an activated environment outside the checkout and Node 24. Run from the repository root.
 
-Use Python 3.12 in an external virtual environment and Node 24 or a compatible newer version. The following uses a POSIX shell. In PowerShell set $env:PYTHONPATH='src' and $env:PYTHONDONTWRITEBYTECODE='1' instead of export.
-
-```bash
-export PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1
-python -m pip install -r requirements.lock
+```sh
+python -m pip install -r requirements/dev.txt
 npm ci --prefix frontend --ignore-scripts
-npm run build --prefix frontend
-python -B -m pytest -p no:cacheprovider -q
-python -m ruff check src scripts tests/test_geosense.py tests/test_review.py
-python -m uvicorn geosense.main:app --host 127.0.0.1 --port 8000
+python -B scripts/check.py
+python -B -m uvicorn geosense.main:app --app-dir src --host 127.0.0.1 --port 8000
 ```
 
-Running `python scripts/benchmark.py` replaces outputs/answers.jsonl and outputs/evidence.jsonl with the current API results. Preserve the shipped results first if offline. Validate with `python evaluation/validate_submission.py --submission outputs/answers.jsonl`. The runner also validates exact ID coverage, evidence references and artifact hashes. `python scripts/supplemental.py` runs extra live diagnostics. With the app running and Chrome installed, `python scripts/browser.py` checks the UI and saves screenshots under .local/screens. To regenerate the recording, install Playwright FFmpeg and run `python scripts/record.py`. The PDF generator is scripts/method.py. See [starter instructions](STARTER_README.md) for the original scaffold. The Compose service runs src/geosense. Original pack checksums document provenance only. The archive has a separate SUBMISSION.sha256 manifest. Use `git clone history.bundle local-history` from an extracted package to inspect the local commits. The working ZIP omits development prompts. History retains the original tracked pack. Run `python scripts/package.py` from a clean development checkout after committing the intended files to create a revision-named archive in the parent folder.
+Start in [main.py](src/geosense/main.py) for HTTP routes and [service.py](src/geosense/service.py) for the analysis sequence. [observations.py](src/geosense/observations.py) selects scenes. [analysis.py](src/geosense/analysis.py) measures change. [river.py](src/geosense/river.py) traces reaches. The [viewer](frontend/src/) keeps request state, map rendering and results separate. [challenge/](challenge/) holds the original reference materials and validator.
+
+Add a regression test with each behavior change. The check command runs lint, formatting, tests, saved-output validation, TypeScript and the viewer build. With Chrome and the service running, use `python -B scripts/browser.py` for browser checks. See [verification and known gaps](IMPLEMENTATION_STATUS.md).
+
+For release tools set `PYTHONPATH=src` in your shell. Only `python -B scripts/benchmark.py --refresh` replaces saved results. Review the diff and run checks before committing. From a clean checkout, `python -B scripts/package.py` writes a revision-named ZIP in the parent directory and checks the extracted files. The ZIP includes a SHA-256 manifest and a Git history bundle.

@@ -1,3 +1,4 @@
+import argparse
 import hashlib
 import json
 import time
@@ -6,7 +7,8 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from geosense.artifacts import atomic
-from geosense.main import app, validators
+from geosense.contracts import validators
+from geosense.main import app
 
 
 def verify(rows):
@@ -18,9 +20,7 @@ def verify(rows):
         if line.strip()
     ]
     ids = [r["question_id"] for r in rows]
-    if len(ids) != len(set(ids)) or sorted(ids) != sorted(
-        q["question_id"] for q in questions
-    ):
+    if len(ids) != len(set(ids)) or sorted(ids) != sorted(q["question_id"] for q in questions):
         raise ValueError("Question coverage")
     for row in rows:
         validators["answer"].validate(row)
@@ -38,7 +38,24 @@ def verify(rows):
                     raise ValueError("Corrupt output")
 
 
-if __name__ == "__main__":
+def verify_outputs():
+    rows = [
+        json.loads(line)
+        for line in Path("outputs/answers.jsonl").read_text(encoding="utf8").splitlines()
+    ]
+    verify(rows)
+    refs = {e["evidence_id"]: e for row in rows for e in row["evidence"]}
+    if refs != {
+        e["evidence_id"]: e
+        for e in map(
+            json.loads,
+            Path("outputs/evidence.jsonl").read_text(encoding="utf8").splitlines(),
+        )
+    }:
+        raise ValueError("Evidence mismatch")
+
+
+def refresh():
     client = TestClient(app)
     rows = []
     ev = {}
@@ -72,3 +89,16 @@ if __name__ == "__main__":
             Path("outputs") / (key + ".jsonl"),
             "".join(json.dumps(r, allow_nan=False) + "\n" for r in entries).encode(),
         )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description="Validate bundled measurements or refresh them from providers."
+    )
+    parser.add_argument(
+        "--refresh", action="store_true", help="Replace the saved runs with live API responses"
+    )
+    if parser.parse_args().refresh:
+        refresh()
+    verify_outputs()
+    print("Validated question coverage, schemas, evidence links and file hashes.")

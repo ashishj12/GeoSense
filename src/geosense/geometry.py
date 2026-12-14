@@ -34,9 +34,7 @@ def geometry(raw):
             require(raw.count("(") < 500)
             geometry_value = sh.from_wkt(raw)
         else:
-            parts = (
-                re.split(r",|(?<=[NS])\s+", raw) if "," not in raw else raw.split(",")
-            )
+            parts = re.split(r",|(?<=[NS])\s+", raw) if "," not in raw else raw.split(",")
             if len(parts) == 1:
                 parts = raw.split()
             require(len(parts) == 2)
@@ -61,15 +59,9 @@ def geometry(raw):
 
         if t == "Point":
             require(coord(coords))
-        for poly in (
-            [coords] if t == "Polygon" else coords if t == "MultiPolygon" else []
-        ):
+        for poly in [coords] if t == "Polygon" else coords if t == "MultiPolygon" else []:
             for ring in poly:
-                require(
-                    len(ring) >= 4
-                    and ring[0] == ring[-1]
-                    and all(coord(v) for v in ring)
-                )
+                require(len(ring) >= 4 and ring[0] == ring[-1] and all(coord(v) for v in ring))
         geometry_value = shape(raw)
     require(
         geometry_value.geom_type in ("Point", "Polygon", "MultiPolygon")
@@ -88,7 +80,9 @@ def geometry(raw):
 
 def project(geometry_value, study_area, b):
     return sh.transform(
-        geometry_value, Transformer.from_crs(study_area, b, always_xy=True).transform, interleaved=False
+        geometry_value,
+        Transformer.from_crs(study_area, b, always_xy=True).transform,
+        interleaved=False,
     )
 
 
@@ -122,7 +116,9 @@ def resolve(request: dict, lookup) -> dict:
         if radius_match
         else base.get("default_radius_m", base.get("radius_m", 500)),
     )
-    require(50 <= radius <= 5000 and radius == int(radius), "Radius must be 50 to 5000 whole metres")
+    require(
+        50 <= radius <= 5000 and radius == int(radius), "Radius must be 50 to 5000 whole metres"
+    )
     center = geometry_value.centroid
     crs = (32600 if center.y >= 0 else 32700) + int((center.x + 180) // 6) + 1
     study_area = project(geometry_value, 4326, crs)
@@ -143,9 +139,7 @@ def resolve(request: dict, lookup) -> dict:
         "Buffered area crosses the antimeridian",
     )
     zones = []
-    require(
-        len(request.get("zones", base.get("zones", []))) <= 16, "Up to sixteen named zones"
-    )
+    require(len(request.get("zones", base.get("zones", []))) <= 16, "Up to sixteen named zones")
     for zone in request.get("zones", base.get("zones", [])):
         require(isinstance(zone.get("properties", {}), dict), "Invalid zone properties")
         name = zone.get("name", zone.get("properties", {}).get("name"))
@@ -160,7 +154,8 @@ def resolve(request: dict, lookup) -> dict:
         require(name not in [zone["name"] for zone in zones], "Duplicate zone name")
         zones.append({"name": name, "geometry": mapping(polygon)})
     return {
-        "site_id": site_id or digest([sh.normalize(geometry_value).wkt, int(radius), zones])[:24],
+        "site_id": site_id
+        or digest([sh.normalize(geometry_value).wkt, int(radius), zones])[:24],
         "location": mapping(geometry_value),
         "radius_m": int(radius),
         "geometry": area,

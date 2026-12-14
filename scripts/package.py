@@ -1,7 +1,6 @@
 """Build from committed paths, verify checksums and extract into a fresh directory."""
 
 import hashlib
-import json
 import os
 import re
 import subprocess
@@ -9,7 +8,7 @@ import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from benchmark import verify
+from benchmark import verify_outputs
 
 
 def git(*args):
@@ -79,22 +78,7 @@ def package():
     revision = git("rev-parse", "--short", "HEAD").decode().strip()
     target = Path.cwd().parent / ("GeoSense-" + revision + ".zip")
     stage = Path(tempfile.mkdtemp(prefix="geosense-check-"))
-    rows = [
-        json.loads(line)
-        for line in Path("outputs/answers.jsonl")
-        .read_text(encoding="utf8")
-        .splitlines()
-    ]
-    verify(rows)
-    refs = {e["evidence_id"]: e for row in rows for e in row["evidence"]}
-    if refs != {
-        e["evidence_id"]: e
-        for e in map(
-            json.loads,
-            Path("outputs/evidence.jsonl").read_text(encoding="utf8").splitlines(),
-        )
-    }:
-        raise ValueError("Evidence mismatch")
+    verify_outputs()
     manifest = []
     history = stage / "history.bundle"
     git("bundle", "create", str(history), "HEAD")
@@ -106,16 +90,13 @@ def package():
         for name in [*names, "history.bundle"]:
             if name.startswith(".agents/") or name in {
                 "AGENTS.md",
-                "CODEX_EXECUTION_PROMPT_V3.txt",
                 "docs/CODEX_MASTER_PROMPT_V3.md",
                 "docs/FRONTEND_DESIGN.md",
             }:
                 continue
             checked(name)
             p = history if name == "history.bundle" else Path(name)
-            if p.is_symlink() or (
-                p != history and not p.resolve().is_relative_to(Path.cwd())
-            ):
+            if p.is_symlink() or (p != history and not p.resolve().is_relative_to(Path.cwd())):
                 raise ValueError(name)
             raw = p.read_bytes()
             if re.search(
@@ -123,6 +104,11 @@ def package():
                 raw,
             ):
                 raise ValueError("Potential credential in " + name)
+            # Topcoder expects the demo and method note alongside compose.yaml.
+            name = name.removeprefix("submission/")
+            checked(name)
+            if name == "README.md":
+                raw = raw.replace(b"](submission/", b"](")
             archive.writestr(name, raw)
             manifest.append(checksum(raw) + "  " + name)
         archive.writestr("SUBMISSION.sha256", "\n".join(manifest) + "\n")
@@ -142,6 +128,8 @@ def package():
         "Dockerfile",
         "method-note.pdf",
         "demo.webm",
+        "demo-video-link.txt",
+        "challenge/evaluation/validate_submission.py",
         "data/development_questions.jsonl",
         "schemas/answer.schema.json",
     ):

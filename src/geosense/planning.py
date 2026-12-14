@@ -1,4 +1,5 @@
 """Translate the question into a repeatable analysis plan before fetching any data."""
+
 import re
 from datetime import UTC, date, datetime, timedelta
 from typing import NamedTuple
@@ -11,6 +12,7 @@ class AnalysisPlan(NamedTuple):
     indicators: list[str]
     periods: dict
     language: str
+
 
 def period(interval):
     if isinstance(interval, int) or re.fullmatch(r"\d{4}", str(interval)):
@@ -26,7 +28,8 @@ def period(interval):
         "Use an ISO date range or a year",
     )
     require(
-        len(interval) == 2 and date.fromisoformat(interval[0]) <= date.fromisoformat(interval[1]),
+        len(interval) == 2
+        and date.fromisoformat(interval[0]) <= date.fromisoformat(interval[1]),
         "Invalid date range",
     )
     return {"start": interval[0], "end": interval[1]}
@@ -54,7 +57,9 @@ def plan(request: dict, site: dict, today: date | None = None) -> AnalysisPlan:
     )
     targets = request.get("indicators") or [text]
     indicators = [
-        indicator for indicator, pattern in INDICATOR_PATTERNS.items() if any(re.search(pattern, target.lower()) for target in targets)
+        indicator
+        for indicator, pattern in INDICATOR_PATTERNS.items()
+        if any(re.search(pattern, target.lower()) for target in targets)
     ]
     if not indicators and re.search(r"no (?:meaningful )?change|what (?:has )?changed", text):
         indicators = ["water", "vegetation", "built"]

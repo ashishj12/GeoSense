@@ -9,8 +9,8 @@ from shapely.geometry import LineString
 
 from geosense import main, review, river
 from geosense.artifacts import atomic
-from geosense.geometry import resolve
 from geosense.contracts import validators
+from geosense.geometry import resolve
 from geosense.provider import Grid, evidence
 
 
@@ -78,28 +78,21 @@ def test_dated_sources(tmp_path, monkeypatch):
     assert answer["values"]["presence"]["window"]["earliest"] == "2019-06-02"
     observation("Present", "2021-02-12")
     answer = c.post("/ask", json=q).json()
-    assert (
-        answer["needs_review"] and answer["values"]["presence"]["status"] == "Uncertain"
-    )
+    assert answer["needs_review"] and answer["values"]["presence"]["status"] == "Uncertain"
     assert any("Conflicting" in s for s in answer["caveats"])
 
 
 def test_river_review_rules():
     window = {"earliest": "2019-08-31", "latest": "2020-05-01"}
     result = {
-        "upstream_downstream_measurements": {
-            "water_path": {"before": False, "after": True}
-        },
+        "upstream_downstream_measurements": {"water_path": {"before": False, "after": True}},
         "values": {"water": {}, "flood": {}},
         "periods": {"before": {"end": "2018-01-01"}, "after": {"start": "2021-01-01"}},
         "caveats": [],
     }
     assert review.river_decision("Absent", window, result, True, False) == "Absent"
     for hydro, sparse in [(False, False), (True, True)]:
-        assert (
-            review.river_decision("Absent", window, result, hydro, sparse)
-            == "Uncertain"
-        )
+        assert review.river_decision("Absent", window, result, hydro, sparse) == "Uncertain"
     assert review.river_decision("Absent", {}, result, True, False) == "Uncertain"
     result["upstream_downstream_measurements"] = {}
     assert review.river_decision("Absent", window, result, True, False) == "Uncertain"
@@ -118,16 +111,13 @@ def test_channel():
     water[:, 23:27] = 0.1
 
     def obs(g):
-        return [({"g": g, "s": 0.5 * ones}, [source("2020-01-01")])]
+        return [({"green": g, "swir1": 0.5 * ones}, [source("2020-01-01")])]
 
     result = {"upstream_downstream_measurements": {}}
     river.zonal(result, reaches, "water", grid, [obs(water), obs(ones)])
     link = result["upstream_downstream_measurements"]["water_path"]
     assert link["after"] and not link["before"]
-    assert (
-        result["upstream_downstream_measurements"]["upstream"]["water"]["difference"]
-        > 0
-    )
+    assert result["upstream_downstream_measurements"]["upstream"]["water"]["difference"] > 0
 
 
 @pytest.mark.parametrize(

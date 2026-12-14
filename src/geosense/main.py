@@ -25,23 +25,23 @@ slots = threading.BoundedSemaphore(2)
 locks = [threading.Lock() for _ in range(32)]
 
 
-def lookup(sid):
-    return storage.get(root, "site:" + sid)
+def lookup(site_id):
+    return storage.get(root, "site:" + site_id)
 
 
 @app.middleware("http")
 async def protect(request, call_next):
-    rid = uuid.uuid4().hex
+    request_id = uuid.uuid4().hex
     try:
         response = await call_next(request)
     except (sqlite3.Error, RuntimeError, *SOURCE_ERRORS) as exc:
         logging.getLogger(__name__).error(
-            "Request %s failed (%s)", rid, type(exc).__name__
+            "Request %s failed (%s)", request_id, type(exc).__name__
         )
         response = JSONResponse({"detail": "Unable to complete request"}, 500)
     response.headers.update(
         {
-            "X-Request-ID": rid,
+            "X-Request-ID": request_id,
             "X-Content-Type-Options": "nosniff",
             "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
             "Referrer-Policy": "no-referrer",
@@ -70,18 +70,16 @@ async def body(request):
     raise HTTPException(422, "Expected a finite JSON object")
 
 
-def prepare(q):
+def prepare(payload):
     try:
-        s = resolve(q, lookup)
-        options = plan(q, s)
+        site = resolve(payload, lookup)
+        options = plan(payload, site)
     except HTTPException:
         raise
     except SOURCE_ERRORS:
-        raise HTTPException(
-            422, "Check coordinates, zones and ISO date ranges"
-        ) from None
-    storage.put(root,"site:" + s["site_id"], s)
-    return s, options
+        raise HTTPException(422, "Check coordinates, zones and ISO date ranges") from None
+    storage.put(root, "site:" + site["site_id"], site)
+    return site, options
 
 
 @app.get("/health")
@@ -91,38 +89,36 @@ def health():
 
 @app.post("/sites")
 async def register(request: Request):
-    q = await body(request)
-    q.setdefault("question", "Register site")
-    return (await run_in_threadpool(prepare, q))[0]
+    payload = await body(request)
+    payload.setdefault("question", "Register site")
+    return (await run_in_threadpool(prepare, payload))[0]
 
 
-def run(q):
+def run(payload):
     if not slots.acquire(False):
         raise HTTPException(429, "Two analyses active. Try again shortly.")
     try:
-        s, options = prepare(q)
-        sid = s["site_id"]
+        site, options = prepare(payload)
+        site_id = site["site_id"]
         key = "cache:" + digest(
             [
                 "v1.3",
-                s,
+                site,
                 options,
-                q["question"],
+                payload["question"],
                 os.getenv("ENABLE_OVERPASS"),
                 os.getenv("MAX_SCENES_PER_PERIOD"),
                 os.getenv("OFFLINE"),
             ]
         )
         with locks[int(key[-2:], 16) % len(locks)]:
-            result = storage.get(root,key,900)
-            if not result:
-                result = analyse(s, *options, q["question"], root)
-                fresh = True
-            else:
-                fresh = False
+            result = storage.get(root, key, 900)
+            fresh = result is None
+            if fresh:
+                result = analyse(site, options, payload["question"], root)
             result.update(
-                question_id=q.get("question_id", str(uuid.uuid4())),
-                question=q["question"],
+                question_id=payload.get("question_id", str(uuid.uuid4())),
+                question=payload["question"],
             )
             validators["answer"].validate(result)
             if (
@@ -131,9 +127,9 @@ def run(q):
                 and result["values"]
                 and not result["needs_review"]
             ):
-                storage.put(root,key,result)
-            storage.put(root,"latest:" + sid, result)
-            return JSONResponse(result, headers={"X-Site-ID": sid})
+                storage.put(root, key, result)
+            storage.put(root, "latest:" + site_id, result)
+            return JSONResponse(result, headers={"X-Site-ID": site_id})
     finally:
         slots.release()
 
@@ -156,24 +152,22 @@ async def ask(request: Request):
     return await run_in_threadpool(run, await body(request))
 
 
-def latest(sid):
-    if sid not in sites and not lookup(sid):
+def latest(site_id):
+    if site_id not in sites and not lookup(site_id):
         raise HTTPException(404, "Unknown site")
-    return storage.get(root, "latest:" + sid) or {}
+    return storage.get(root, "latest:" + site_id) or {}
 
 
-@app.get("/sites/{sid}/indicators")
-def indicators(sid: str):
+@app.get("/sites/{site_id}/indicators")
+def indicators(site_id: str):
     return [
-        dict(name=k, **v)
-        for k, v in latest(sid).get("values", {}).items()
-        if "before" in v
+        dict(name=k, **v) for k, v in latest(site_id).get("values", {}).items() if "before" in v
     ]
 
 
-@app.get("/sites/{sid}/evidence")
-def evidence(sid: str):
-    return latest(sid).get("evidence", [])
+@app.get("/sites/{site_id}/evidence")
+def evidence(site_id: str):
+    return latest(site_id).get("evidence", [])
 
 
 @app.get("/artifacts/{name}")

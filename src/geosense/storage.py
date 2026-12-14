@@ -1,4 +1,5 @@
 """Persist registered sites and latest answers separately from the expiring cache."""
+
 import json
 import sqlite3
 import time
@@ -18,9 +19,7 @@ def db(root: Path) -> sqlite3.Connection:
 
 def get(root: Path, key: str, ttl: int | None = None) -> dict | None:
     with closing(db(root)) as conn, conn:
-        row = conn.execute(
-            "SELECT body,created FROM records WHERE id=?", (key,)
-        ).fetchone()
+        row = conn.execute("SELECT body,created FROM records WHERE id=?", (key,)).fetchone()
         if row and (ttl is None or time.time() - row[1] < ttl):
             return json.loads(row[0])
 

@@ -1,4 +1,5 @@
 """Local schema registry, input validation and stable content identifiers."""
+
 import hashlib
 import json
 from pathlib import Path
@@ -29,9 +30,7 @@ for s in sites.values():
 
 
 def digest(obj):
-    return hashlib.sha256(
-        json.dumps(obj, sort_keys=True, allow_nan=False).encode()
-    ).hexdigest()
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
 def require(ok, message="Invalid coordinates or geometry"):

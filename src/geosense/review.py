@@ -32,16 +32,9 @@ def lookup(site, kind, periods, ev, notes):
             continue
         e = attrs["evidence"]
         validators["evidence"].validate(e)
-        if (
-            not periods["before"]["start"]
-            <= e["capture_date"][:10]
-            <= periods["after"]["end"]
-        ):
+        if not periods["before"]["start"] <= e["capture_date"][:10] <= periods["after"]["end"]:
             continue
-        if (
-            attrs["state"] not in ("Present", "Absent")
-            or attrs.get("reviewed") is not True
-        ):
+        if attrs["state"] not in ("Present", "Absent") or attrs.get("reviewed") is not True:
             continue
         ev.append(e)
         ids.add(attrs["object_id"])
@@ -70,9 +63,6 @@ def river_decision(state, window, result, hydro, sparse):
         return "Uncertain"
     if not all(k in result["values"] for k in ("water", "flood")):
         return "Uncertain"
-    if any(
-        "Conflicting" in n or "below" in n or "incomplete" in n
-        for n in result["caveats"]
-    ):
+    if any("Conflicting" in n or "below" in n or "incomplete" in n for n in result["caveats"]):
         return "Uncertain"
     return state

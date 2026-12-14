@@ -91,10 +91,7 @@ SOURCE_ERRORS = (
 
 
 def public(host):
-    if any(
-        not ipaddress.ip_address(x[4][0]).is_global
-        for x in socket.getaddrinfo(host, 443)
-    ):
+    if any(not ipaddress.ip_address(x[4][0]).is_global for x in socket.getaddrinfo(host, 443)):
         raise Missing("Non-public destination rejected")
 
 
@@ -118,9 +115,9 @@ class Grid:
     def __init__(self, site, res):
         self.crs = site["crs"]
         self.area = project(shape(site["geometry"]), 4326, self.crs)
-        x, y, X, Y = self.area.bounds
-        self.transform = rio.transform.from_origin(x, Y, res, res)
-        self.shape = (math.ceil((Y - y) / res), math.ceil((X - x) / res))
+        west, south, east, north = self.area.bounds
+        self.transform = rio.transform.from_origin(west, north, res, res)
+        self.shape = (math.ceil((north - south) / res), math.ceil((east - west) / res))
         if math.prod(self.shape) > int(os.getenv("MAX_PIXELS", "500000")):
             raise Missing("Grid exceeds pixel budget")
         self.mask = self.inside(self.area)
@@ -128,57 +125,68 @@ class Grid:
             raise Missing("Area below grid resolution")
         self.ha = abs(self.transform.determinant) / 10000
 
-    def inside(self, g):
-        return geometry_mask([mapping(g)], self.shape, self.transform, invert=True)
+    def inside(self, geometry):
+        return geometry_mask([mapping(geometry)], self.shape, self.transform, invert=True)
 
 
-def quality(b, c):
-    if c == S2:
-        return np.isin(b["SCL"], [4, 5, 6])
+def quality(bands, collection):
+    if collection == S2:
+        return np.isin(bands["SCL"], [4, 5, 6])
     return (
-        np.isfinite(b["qa_pixel"])
-        & ((np.nan_to_num(b["qa_pixel"]).astype("uint16") & 63) == 0)
-        & (b["qa_radsat"] == 0)
+        np.isfinite(bands["qa_pixel"])
+        & ((np.nan_to_num(bands["qa_pixel"]).astype("uint16") & 63) == 0)
+        & (bands["qa_radsat"] == 0)
     )
 
 
-def scaled(data, asset, c, props):
+def scaled(data, asset, collection, props):
     meta = asset.get("raster:bands", [{}])[0]
     default = (
         -0.2
-        if c == LS
+        if collection == LS
         else -0.1
         if float(props.get("s2:processing_baseline", 0)) >= 4
         else 0
     )
-    return data * meta.get("scale", 0.0000275 if c == LS else 0.0001) + meta.get(
+    return data * meta.get("scale", 0.0000275 if collection == LS else 0.0001) + meta.get(
         "offset", default
     )
 
 
-def check_asset(c, url):
-    account, container = SOURCES[c][:2]
-    u = urlsplit(url)
+def check_asset(collection, url):
+    account, container = SOURCES[collection][:2]
+    parsed = urlsplit(url)
     if (
-        u.scheme != "https"
-        or u.netloc != account + ".blob.core.windows.net"
-        or not u.path.startswith("/" + container + "/")
-        or ".." in u.path
-        or u.query
-        or u.fragment
-        or not u.path.lower().endswith((".tif", ".tiff"))
+        parsed.scheme != "https"
+        or parsed.netloc != account + ".blob.core.windows.net"
+        or not parsed.path.startswith("/" + container + "/")
+        or ".." in parsed.path
+        or parsed.query
+        or parsed.fragment
+        or not parsed.path.lower().endswith((".tif", ".tiff"))
     ):
         raise Missing("Untrusted raster asset")
     return account, container
+
+
+BAND_ASSETS = {
+    S2: {
+        "green": "B03",
+        "red": "B04",
+        "nir": "B08",
+        "swir1": "B11",
+        "swir2": "B12",
+        "red_edge": "B05",
+    },
+    LS: {"green": "green", "red": "red", "nir": "nir08", "swir1": "swir16", "swir2": "swir22"},
+}
 
 
 class Provider:
     def __init__(self, site):
         self.bounds = shape(site["geometry"]).bounds
         self.point = shape(site["location"]).centroid
-        self.deadline = time.monotonic() + int(
-            os.getenv("ANALYSIS_TIMEOUT_SECONDS", "150")
-        )
+        self.deadline = time.monotonic() + int(os.getenv("ANALYSIS_TIMEOUT_SECONDS", "150"))
         self.tokens = {}
         self.lock = threading.Lock()
 
@@ -209,38 +217,41 @@ class Provider:
                 stream=True,
                 allow_redirects=False,
                 timeout=(4, min(12, self.remaining())),
-            ) as r:
-                if r.status_code in (429, 502, 503, 504) and not attempt:
-                    time.sleep(min(2, float(r.headers.get("Retry-After", 1))))
+            ) as response:
+                if response.status_code in (429, 502, 503, 504) and not attempt:
+                    time.sleep(min(2, float(response.headers.get("Retry-After", 1))))
                     continue
-                if r.status_code != 200:
-                    raise Missing(f"Provider HTTP {r.status_code}")
+                if response.status_code != 200:
+                    raise Missing(f"Provider HTTP {response.status_code}")
                 buf = bytearray()
-                for chunk in r.iter_content(65536):
+                for chunk in response.iter_content(65536):
                     self.remaining()
                     buf.extend(chunk)
                     if len(buf) > 12000000:
                         raise Missing("Metadata limit exceeded")
                 return bytes(buf) if xml else json.loads(buf)
 
-    def search(self, c, p=None):
+    def search(self, collection, period=None):
         params = {
-            "collections": c,
+            "collections": collection,
             "bbox": ",".join(map(str, self.bounds)),
             "limit": 32,
         }
-        if p:
-            params.update(datetime=p["start"] + "T00:00:00Z/" + p["end"] + "T23:59:59Z")
+        if period:
+            params.update(
+                datetime=period["start"] + "T00:00:00Z/" + period["end"] + "T23:59:59Z"
+            )
         result = []
         for _ in range(2):
             data = self.get(PC + "/api/stac/v1/search", params)
             result.extend(
-                f
-                for f in data["features"]
-                if f["collection"] == c
-                and f["properties"].get("datetime")
+                item
+                for item in data["features"]
+                if item["collection"] == collection
+                and item["properties"].get("datetime")
                 and (
-                    not p or p["start"] <= f["properties"]["datetime"][:10] <= p["end"]
+                    not period
+                    or period["start"] <= item["properties"]["datetime"][:10] <= period["end"]
                 )
             )
             token = data.get("context", {}).get("next")
@@ -248,15 +259,15 @@ class Provider:
                 break
             params["token"] = token
         return sorted(
-            result, key=lambda f: (f["properties"].get("eo:cloud_cover", 0), f["id"])
+            result, key=lambda item: (item["properties"].get("eo:cloud_cover", 0), item["id"])
         )
 
-    def band(self, url, c, grid, nearest):
-        account, container = check_asset(c, url)
+    def band(self, url, collection, grid, nearest):
+        account, container = check_asset(collection, url)
         with self.lock:
-            if c not in self.tokens:
+            if collection not in self.tokens:
                 public(urlsplit(url).hostname)
-                self.tokens[c] = self.get(
+                self.tokens[collection] = self.get(
                     f"{PC}/api/sas/v1/token/{account}/{container}", {}
                 )["token"].lstrip("?")
         with (
@@ -270,7 +281,7 @@ class Provider:
                 GDAL_CACHEMAX=64000000,
                 GDAL_NUM_THREADS="1",
             ),
-            rio.open(url + "?" + self.tokens[c], driver="GTiff") as src,
+            rio.open(url + "?" + self.tokens[collection], driver="GTiff") as src,
             WarpedVRT(
                 src,
                 crs=grid.crs,
@@ -286,57 +297,63 @@ class Provider:
         ):
             return vrt.read(1)
 
-    def scene(self, f, role, grid, names):
-        c = f["collection"]
-        props = f["properties"]
-        aliases = dict(
-            zip(
-                ["g", "r", "n", "s", "b", "e"],
-                ["green", "red", "nir08", "swir16", "swir22"]
-                if c == LS
-                else ["B03", "B04", "B08", "B11", "B12", "B05"],
-            )
+    def scene(self, item, role, grid, names):
+        collection = item["collection"]
+        props = item["properties"]
+        aliases = BAND_ASSETS.get(collection, {})
+        qa = (
+            ["SCL"]
+            if collection == S2
+            else ["qa_pixel", "qa_radsat"]
+            if collection == LS
+            else []
         )
-        qa = ["SCL"] if c == S2 else ["qa_pixel", "qa_radsat"] if c == LS else []
-        keys = {n: aliases.get(n, n) for n in names + qa}
+        keys = {band_name: aliases.get(band_name, band_name) for band_name in names + qa}
 
-        if c == S1:
-            asset = f["assets"]["vv"]
+        if collection == S1:
+            asset = item["assets"]["vv"]
             meta = asset.get("raster:bands", [{}])[0]
             if "gamma naught" not in asset.get("description", "").lower() or str(
                 meta.get("unit", "linear")
             ).lower() not in ("linear", "power", "1"):
                 raise Missing("Unverified VV calibration or unit")
 
-        def read(n):
-            asset = f["assets"][keys[n]]
-            a = self.band(asset["href"], c, grid, n in qa or c == GSW)
-            return scaled(a, asset, c, props) if qa and n not in qa else a
+        def read(band_name):
+            asset = item["assets"][keys[band_name]]
+            pixels = self.band(
+                asset["href"], collection, grid, band_name in qa or collection == GSW
+            )
+            return (
+                scaled(pixels, asset, collection, props)
+                if qa and band_name not in qa
+                else pixels
+            )
 
         with ThreadPoolExecutor(4) as pool:
             bands = dict(zip(keys, pool.map(read, keys)))
-        valid = quality(bands, c) if qa else np.isfinite(bands[names[0]])
-        arrays = {n: np.where(valid, bands[n], np.nan) for n in names}
-        ev = evidence(
+        valid = quality(bands, collection) if qa else np.isfinite(bands[names[0]])
+        arrays = {band_name: np.where(valid, bands[band_name], np.nan) for band_name in names}
+        source = evidence(
             "Microsoft Planetary Computer",
-            c,
-            f["id"],
+            collection,
+            item["id"],
             props["datetime"],
             list(keys.values()),
             role,
-            *SOURCES[c][2:],
+            *SOURCES[collection][2:],
         )
-        return arrays, ev
+        return arrays, source
 
     def rainfall(self, day):
-        d = date.fromisoformat(day)
+        capture = date.fromisoformat(day)
+        expected = [str(capture - timedelta(days=offset)) for offset in range(7, 0, -1)]
         res = self.get(
             RAIN,
             {
                 "latitude": self.point.y,
                 "longitude": self.point.x,
-                "start_date": str(d - timedelta(days=7)),
-                "end_date": str(d - timedelta(days=1)),
+                "start_date": expected[0],
+                "end_date": expected[-1],
                 "daily": "precipitation_sum",
                 "models": "era5",
                 "timezone": "UTC",
@@ -345,7 +362,8 @@ class Provider:
         values = res["daily"]["precipitation_sum"]
         if (
             len(values) != 7
-            or None in values
+            or res["daily"]["time"] != expected
+            or any(value is None or not math.isfinite(value) or value < 0 for value in values)
             or res["daily_units"]["precipitation_sum"] != "mm"
         ):
             raise Missing("Incomplete rainfall")

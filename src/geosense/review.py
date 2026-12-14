@@ -44,6 +44,9 @@ def lookup(site, kind, periods, ev, notes):
         return "Uncertain", unknown
     if not states:
         return "Uncertain", unknown
+    if len({item[2] for item in states}) != len(states):
+        notes.append("Conflicting or repeated evidence identifiers.")
+        return "Uncertain", unknown
     state, window = transition(states)
     if state == "Uncertain":
         notes.append("Conflicting sources for object state.")
@@ -53,9 +56,16 @@ def lookup(site, kind, periods, ev, notes):
 
 
 def river_decision(state, window, result, hydro, sparse):
-    path = result["upstream_downstream_measurements"].get("water_path", {})
+    reaches = result["upstream_downstream_measurements"]
+    path = reaches.get("water_path", {})
+    if not all(
+        result.get("connected_reaches", {}).get(side)
+        and all(reaches.get(side, {}).get(metric) for metric in ("water", "flood"))
+        for side in ("upstream", "downstream")
+    ):
+        return "Uncertain"
     a, b = result["periods"]["before"], result["periods"]["after"]
-    if not window.get("earliest") or state != "Absent" or sparse or not hydro:
+    if not window.get("earliest") or state not in ("Present", "Absent") or sparse or not hydro:
         return "Uncertain"
     if not (a["end"] <= window["earliest"][:10] < window["latest"][:10] <= b["start"]):
         return "Uncertain"

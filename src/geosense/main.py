@@ -102,7 +102,8 @@ def run(payload):
         site_id = site["site_id"]
         key = "cache:" + digest(
             [
-                "v1.3",
+                "v2.1",
+                os.getenv("MAX_PIXELS"),
                 site,
                 options,
                 payload["question"],
@@ -113,6 +114,12 @@ def run(payload):
         )
         with locks[int(key[-2:], 16) % len(locks)]:
             result = storage.get(root, key, 900)
+            if result and any(
+                not (root / name).is_file()
+                for row in result["values"].values()
+                for name in row.get("artifacts", {}).values()
+            ):
+                result = None
             fresh = result is None
             if fresh:
                 result = analyse(site, options, payload["question"], root)
@@ -129,7 +136,10 @@ def run(payload):
             ):
                 storage.put(root, key, result)
             storage.put(root, "latest:" + site_id, result)
-            return JSONResponse(result, headers={"X-Site-ID": site_id})
+            return JSONResponse(
+                result,
+                headers={"X-Site-ID": site_id, "X-Analysis-Cache": "miss" if fresh else "hit"},
+            )
     finally:
         slots.release()
 
@@ -152,22 +162,27 @@ async def ask(request: Request):
     return await run_in_threadpool(run, await body(request))
 
 
-def latest(site_id):
+def latest(site_id: str, question_id: str | None = None):
     if site_id not in sites and not lookup(site_id):
         raise HTTPException(404, "Unknown site")
-    return storage.get(root, "latest:" + site_id) or {}
+    result = storage.get(root, "latest:" + site_id) or {}
+    if question_id is not None and question_id != result.get("question_id"):
+        raise HTTPException(409, "Site has a newer analysis")
+    return result
 
 
 @app.get("/sites/{site_id}/indicators")
-def indicators(site_id: str):
+def indicators(site_id: str, question_id: str | None = None):
     return [
-        dict(name=k, **v) for k, v in latest(site_id).get("values", {}).items() if "before" in v
+        dict(name=k, **v)
+        for k, v in latest(site_id, question_id).get("values", {}).items()
+        if "before" in v
     ]
 
 
 @app.get("/sites/{site_id}/evidence")
-def evidence(site_id: str):
-    return latest(site_id).get("evidence", [])
+def evidence(site_id: str, question_id: str | None = None):
+    return latest(site_id, question_id).get("evidence", [])
 
 
 @app.get("/artifacts/{name}")
@@ -188,6 +203,19 @@ def artifact(name: str):
             "geojson": "application/geo+json",
         }[name.split(".")[-1]],
     )
+
+
+@app.get("/example")
+def example():
+    """Expose only an input from the public fixture, never its answer."""
+    with Path("data/development_questions.jsonl").open(encoding="utf8") as source:
+        for line in source:
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if isinstance(row.get("location"), str) and "water" in row["question"].lower():
+                return {key: row[key] for key in ("location", "question", "radius_m")}
+    raise HTTPException(404, "Example unavailable")
 
 
 @app.get("/reports")

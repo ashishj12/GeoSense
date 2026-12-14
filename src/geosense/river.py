@@ -1,5 +1,6 @@
 import itertools
 import os
+from datetime import datetime
 
 import networkx as nx
 import numpy as np
@@ -10,8 +11,8 @@ from shapely.ops import substring
 from .analysis import measure
 from .contracts import validators
 from .geometry import project
-from .observations import mosaic
-from .provider import DEM, OSM, SOURCE_ERRORS, Grid, Missing, evidence
+from .observations import terrain
+from .provider import OSM, SOURCE_ERRORS, Grid, Missing, evidence
 
 
 def record(element, role):
@@ -55,6 +56,7 @@ def transition(records, resolved=True):
 
 
 def trace(lines, point, height, limit):
+    """Split the nearest unambiguous edge and walk the directed channel both ways."""
     graph = nx.DiGraph()
     for line in lines:
         coords = list(line.coords)
@@ -79,16 +81,21 @@ def trace(lines, point, height, limit):
     snap = seg.interpolate(seg.project(point)).coords[0]
 
     def walk(node, up):
-        path = [snap, node]
-        while LineString(path).length < limit:
+        path = [snap, node] if snap != node else [snap]
+        distance = Point(snap).distance(Point(node))
+        while distance < limit:
             if graph.in_degree(node) > 1 or graph.out_degree(node) > 1:
-                raise Missing("Ambiguous confluence")
+                # Stop at the first junction. Do not choose a tributary or include its water.
+                if distance < 60:
+                    raise Missing("Ambiguous confluence")
+                break
             neighbours = list(graph.predecessors(node) if up else graph.successors(node))
             if not neighbours:
                 break
+            distance += Point(node).distance(Point(neighbours[0]))
             node = neighbours[0]
             path.append(node)
-        if LineString(path).length < 60:
+        if len(path) < 2 or distance < 60:
             raise Missing("Reach too short")
         return substring(LineString(path), 0, limit)
 
@@ -119,6 +126,16 @@ def waterways(provider, query):
             continue
         if not (attr.get("osm_id2") or attr.get("osm_id")):
             continue
+        # Some records contain a calendar date and local time with no offset.
+        # Preserve only the supplied day. Never assign a guessed timezone.
+        timestamp = attr["osm_timestamp"]
+        if isinstance(timestamp, str) and not validators["evidence"].format_checker.conforms(
+            timestamp, "date-time"
+        ):
+            try:
+                timestamp = datetime.strptime(timestamp, "%b %d %Y %I:%M%p").date().isoformat()
+            except ValueError:
+                continue
         geom = feature["geometry"]
         for line in (
             [geom["coordinates"]] if geom["type"] == "LineString" else geom["coordinates"]
@@ -128,7 +145,7 @@ def waterways(provider, query):
                     "type": "way",
                     "id": int(attr.get("osm_id2") or attr["osm_id"]),
                     "version": attr["osm_version"],
-                    "timestamp": attr["osm_timestamp"],
+                    "timestamp": timestamp,
                     "tags": {"waterway": attr["waterway"]},
                     "geometry": [{"lon": x, "lat": y} for x, y in line],
                 }
@@ -201,8 +218,9 @@ def context(provider, site, result, notes, references):
     for element in elements:
         if element["type"] == "relation":
             continue
-        if not element.get("timestamp") or not validators["evidence"].format_checker.conforms(
-            element["timestamp"], "date-time"
+        if not element.get("timestamp") or not any(
+            validators["evidence"].format_checker.conforms(element["timestamp"], fmt)
+            for fmt in ("date", "date-time")
         ):
             if "Non-ISO waterway timestamps excluded." not in notes:
                 notes.append("Non-ISO waterway timestamps excluded.")
@@ -265,12 +283,9 @@ def context(provider, site, result, notes, references):
     elif not hits:
         notes.append("No unique mapped barrier. Reaches refer to the requested location only.")
     grid = Grid(site, 30)
-    out = mosaic(provider, provider.search(DEM), "terrain", grid, ["data"])
     if not lines:
         raise Missing("No mapped river or stream returned")
-    if not out:
-        raise Missing("Missing terrain coverage")
-    layers, refs = out
+    layers, refs = terrain(provider, grid)
     dem = layers["data"]
     references.extend(refs)
 
@@ -336,11 +351,12 @@ def zonal(result, reaches, indicator, grid, pair):
 
         def connected(water):
             corridor = grid.inside(reaches["upstream"].union(reaches["downstream"]).buffer(60))
-            labels, _ = label((water == 1) & corridor)
+            labels, _ = label((water == 1) & corridor & grid.mask)
             ends = [
                 set(labels[grid.inside(Point(line.coords[-1]).buffer(45))]) - {0}
                 for line in reaches.values()
             ]
+            # A dry endpoint is not an observation of a connection.
             if not all(ends):
                 return None
             if ends[0] & ends[1]:

@@ -18,6 +18,7 @@ class InsufficientScenes(Missing):
 
 
 PERMANENT = 90
+MAX_SLOPE = 0.15
 LIMIT = min(6, max(1, int(os.getenv("MAX_SCENES_PER_PERIOD", "3"))))
 BANDS = {
     "water": ("green", "swir1"),
@@ -50,26 +51,66 @@ def windows(periods):
     return [(a[m], b[m]) for m in common]
 
 
-def mosaic(provider, items, role, grid, names):
-    bands, evidence = {}, []
-    for item in items[:4]:
+def mosaic(provider, items, role, grid, names, *, earth_search=False):
+    def fetch(item):
         try:
-            scene, e = provider.scene(item, role, grid, names)
-            common = np.logical_and.reduce([np.isfinite(v) for v in scene.values()])
-            if not (common & grid.mask).any():
-                continue
-            for n, v in scene.items():
-                bands[n] = np.where(common, v, bands.get(n, np.nan))
-            evidence.append(e)
-            if np.isfinite(bands[names[0]][grid.mask]).mean() > 0.99:
-                break
+            if earth_search:
+                return provider.terrain_tile(item, grid)
+            return provider.scene(item, role, grid, names)
         except SOURCE_ERRORS as exc:
             logging.getLogger(__name__).warning(
                 "%s raster unavailable (%s)", item["collection"], type(exc).__name__
             )
+            return None
+
+    # An area at a tile corner can require all four DEM windows. Bound their
+    # combined latency to one batch, while keeping the catalogue's ranking.
+    if role == "terrain" and len(items) > 1:
+        with ThreadPoolExecutor(4) as pool:
+            tiles = list(pool.map(fetch, items[:4]))
+    else:
+        tiles = map(fetch, items[:4])
+    bands, evidence = {}, []
+    for tile in tiles:
+        if tile is None:
+            continue
+        scene, source = tile
+        common = np.logical_and.reduce([np.isfinite(values) for values in scene.values()])
+        if bands:
+            common &= ~np.isfinite(bands[names[0]])
+        if not (common & grid.mask).any():
+            continue
+        for name, values in scene.items():
+            bands[name] = np.where(common, values, bands.get(name, np.nan))
+        evidence.append(source)
+        if np.isfinite(bands[names[0]][grid.mask]).mean() > 0.99:
+            break
     if not evidence or np.isfinite(bands[names[0]][grid.mask]).mean() < COVER:
         return None
     return bands, evidence
+
+
+def terrain(provider, grid):
+    """Share the 30 m DEM between channel tracing and radar for this request only."""
+    key = (grid.crs, grid.transform, grid.shape)
+    with provider.terrain_lock:
+        if key not in provider.terrain_cache:
+            for alternate in (False, True):
+                try:
+                    items = provider.search(DEM, earth_search=alternate)
+                    result = mosaic(
+                        provider, items, "terrain", grid, ["data"], earth_search=alternate
+                    )
+                    if result:
+                        provider.terrain_cache[key] = result
+                        break
+                except SOURCE_ERRORS as exc:
+                    logging.getLogger(__name__).warning(
+                        "Terrain unavailable (%s)", type(exc).__name__
+                    )
+            else:
+                raise Missing("Missing terrain coverage")
+        return provider.terrain_cache[key]
 
 
 def radar(v, permanent, dem, res):
@@ -78,9 +119,11 @@ def radar(v, permanent, dem, res):
     slope = np.hypot(*np.gradient(dem, res))
     valid = (
         np.isfinite(db + permanent + slope)
-        & (slope < 0.15)
+        & (slope < MAX_SLOPE)
         & (smoothed < 100)
+        & (permanent >= 0)
         & (permanent <= 100)
+        & np.isfinite(dem)
     )
     return {
         "db": np.where(valid, smoothed, np.nan),
@@ -114,7 +157,10 @@ def observations(provider, site, periods, indicators, collection):
         )
 
     def load(source):
-        name = "occurrence" if source == GSW else "data"
+        if source == DEM:
+            layers, refs = terrain(provider, grid)
+            return layers["data"], refs
+        name = "occurrence"
         out = mosaic(provider, provider.search(source), "context", grid, [name])
         if not out:
             raise Missing("Missing " + source)
@@ -132,17 +178,22 @@ def observations(provider, site, periods, indicators, collection):
             if not all(groups):
                 continue
             if collection == S1:
-                matches = {orbit(item) for item in groups[1]}
-                common = next(
-                    (
-                        orbit(item)
-                        for item in groups[0]
-                        if None not in orbit(item) and orbit(item) in matches
-                    ),
-                    None,
-                )
-                if not common:
+                # Rank tracks by shared date support, not the first item in a catalogue.
+                dates = []
+                for items in groups:
+                    tracks = defaultdict(set)
+                    for item in items:
+                        track = orbit(item)
+                        if None not in track:
+                            tracks[track].add(item["properties"]["datetime"][:10])
+                    dates.append(tracks)
+                candidates = dates[0].keys() & dates[1].keys()
+                if not candidates:
                     continue
+                common = max(
+                    candidates,
+                    key=lambda track: (min(len(side[track]) for side in dates), str(track)),
+                )
                 groups = [[item for item in items if orbit(item) == common] for items in groups]
                 (occurrence, occurrence_sources), (dem, terrain_sources) = pool.map(
                     load, [GSW, DEM]

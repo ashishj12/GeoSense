@@ -10,12 +10,12 @@ from .contracts import digest, require, sites, validators
 
 
 def angle(value, letters):
-    radius_match = re.fullmatch(
+    match = re.fullmatch(
         r"""([+-]?\d+(?:\.\d+)?)\s*°?\s*(?:(\d{1,2})['′ ]+\s*(\d+(?:\.\d+)?)["″]?)?\s*([NSEW]?)""",
         value.strip(),
     )
-    require(radius_match)
-    d, minutes, seconds, h = radius_match.groups()
+    require(match)
+    d, minutes, seconds, h = match.groups()
     require(
         h in letters
         and (not h or not d.startswith("-"))
@@ -46,9 +46,11 @@ def geometry(raw):
         require(isinstance(raw, dict))
         if raw.get("type") == "Feature":
             raw = raw["geometry"]
+        require(isinstance(raw, dict))
         t = raw["type"]
         require(t in ("Polygon", "MultiPolygon", "Point"))
         coords = raw["coordinates"]
+        require(isinstance(coords, (list, tuple)) and bool(coords))
 
         def coord(v):
             return (
@@ -60,7 +62,9 @@ def geometry(raw):
         if t == "Point":
             require(coord(coords))
         for poly in [coords] if t == "Polygon" else coords if t == "MultiPolygon" else []:
+            require(isinstance(poly, (list, tuple)) and bool(poly))
             for ring in poly:
+                require(isinstance(ring, (list, tuple)))
                 require(len(ring) >= 4 and ring[0] == ring[-1] and all(coord(v) for v in ring))
         geometry_value = shape(raw)
     require(
@@ -70,18 +74,21 @@ def geometry(raw):
         and sh.get_coordinate_dimension(geometry_value) == 2
         and geometry_value.is_valid
     )
-    x, y, X, Y = geometry_value.bounds
+    west, south, east, north = geometry_value.bounds
     require(
-        -180 < x <= X < 180 and -80 <= y <= Y <= 84 and X - x < 1 and Y - y < 1,
+        -180 < west <= east < 180
+        and -80 <= south <= north <= 84
+        and east - west < 1
+        and north - south < 1,
         "Outside supported local UTM extent",
     )
     return geometry_value
 
 
-def project(geometry_value, study_area, b):
+def project(geometry_value, source_crs: int, target_crs: int):
     return sh.transform(
         geometry_value,
-        Transformer.from_crs(study_area, b, always_xy=True).transform,
+        Transformer.from_crs(source_crs, target_crs, always_xy=True).transform,
         interleaved=False,
     )
 
@@ -102,20 +109,21 @@ def resolve(request: dict, lookup) -> dict:
     if base is None:
         raise HTTPException(404, "Unknown site")
     geometry_value = geometry(request.get("location", base.get("location")))
-    radius_match = re.search(
+    match = re.search(
         r"\b(?:radius(?: of)?|within|buffer)\s*(\d+(?:\.\d+)?)\s*(km|m)\b",
         request["question"].lower(),
     )
-    if not radius_match:
-        radius_match = re.search(
+    if not match:
+        match = re.search(
             r"\b(\d+(?:\.\d+)?)\s*(km|m)\s+(?:radius|buffer)\b", request["question"].lower()
         )
-    radius = request.get(
-        "radius_m",
-        float(radius_match[1]) * (1000 if radius_match[2] == "km" else 1)
-        if radius_match
-        else base.get("default_radius_m", base.get("radius_m", 500)),
-    )
+    radius = request.get("radius_m")
+    if radius is None:
+        radius = (
+            float(match[1]) * (1000 if match[2] == "km" else 1)
+            if match
+            else base.get("default_radius_m", base.get("radius_m", 500))
+        )
     require(
         50 <= radius <= 5000 and radius == int(radius), "Radius must be 50 to 5000 whole metres"
     )
@@ -139,8 +147,9 @@ def resolve(request: dict, lookup) -> dict:
         "Buffered area crosses the antimeridian",
     )
     zones = []
-    require(len(request.get("zones", base.get("zones", []))) <= 16, "Up to sixteen named zones")
-    for zone in request.get("zones", base.get("zones", [])):
+    requested_zones = request.get("zones", base.get("zones", []))
+    require(len(requested_zones) <= 16, "Up to sixteen named zones")
+    for zone in requested_zones:
         require(isinstance(zone.get("properties", {}), dict), "Invalid zone properties")
         name = zone.get("name", zone.get("properties", {}).get("name"))
         polygon = geometry(zone["geometry"])

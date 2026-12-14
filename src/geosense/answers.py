@@ -16,8 +16,18 @@ def describe(result: dict, language: str) -> str:
             + result["barrier_status"]
             + "."
         )
+        window = result["removal_window"]
+        if window.get("earliest"):
+            lines.append(
+                f"Reviewed transition between {window['earliest']} and {window['latest']}."
+            )
     if kind == "presence":
         lines.append("Object status " + values["presence"]["status"] + ".")
+        window = values["presence"]["window"]
+        if window.get("earliest"):
+            lines.append(
+                f"Reviewed transition between {window['earliest']} and {window['latest']}."
+            )
     for indicator, row in values.items():
         if "before" not in row:
             continue
@@ -48,6 +58,12 @@ def describe(result: dict, language: str) -> str:
                     lines.append(
                         f"{name.capitalize()} {metric} {value['before']:.3g} → {value['after']:.3g} ha (± {value['uncertainty']:.3g} ha)."
                     )
+        path = result["upstream_downstream_measurements"].get("water_path")
+        if path:
+            states = {True: "connected", False: "disconnected", None: "unresolved"}
+            lines.append(
+                f"Observed water path {states[path['before']]} before and {states[path['after']]} after."
+            )
     if not any("before" in row for row in values.values()):
         lines.append(
             "Evidencia insuficiente." if spanish else "Insufficient evidence for a measurement."

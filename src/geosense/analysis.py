@@ -13,6 +13,9 @@ BUILT = 0
 GREEN = 0.3
 BURN = 0.1
 VV = -17
+MIN_DENOMINATOR = 1e-6
+INDEX_SHIFT = 0.05
+RADAR_SHIFT_DB = 2
 
 
 def nd(a, b):
@@ -20,7 +23,7 @@ def nd(a, b):
         a - b,
         a + b,
         out=np.full_like(a, np.nan, dtype=float),
-        where=np.abs(a + b) > 1e-6,
+        where=np.abs(a + b) > MIN_DENOMINATOR,
     )
 
 
@@ -30,7 +33,18 @@ def median(seq):
         return np.nanmedian(seq, axis=0)
 
 
-def classify(indicator, bands, shift=0):
+def classify(indicator: str, bands: dict[str, np.ndarray], shift: int = 0) -> np.ndarray:
+    """One period's index or binary mask. Burn uses NBR here and a paired dNBR below."""
+    if indicator not in {
+        "vegetation",
+        "burn",
+        "flood",
+        "water",
+        "built",
+        "turbidity",
+        "chlorophyll",
+    }:
+        raise ValueError("Unsupported indicator")
     if indicator == "vegetation":
         return nd(bands["nir"], bands["red"])
     if indicator == "burn":
@@ -38,11 +52,13 @@ def classify(indicator, bands, shift=0):
     if indicator == "flood":
         return np.where(
             np.isfinite(bands["db"]),
-            ((bands["db"] < VV + shift * 2) & ~bands["permanent"].astype(bool)).astype(float),
+            (
+                (bands["db"] < VV + shift * RADAR_SHIFT_DB) & ~bands["permanent"].astype(bool)
+            ).astype(float),
             np.nan,
         )
     mndwi = nd(bands["green"], bands["swir1"])
-    water = mndwi > WATER + shift * 0.05
+    water = mndwi > WATER + shift * INDEX_SHIFT
     if indicator == "water":
         return np.where(np.isfinite(mndwi), water.astype(float), np.nan)
     if indicator == "built":
@@ -50,7 +66,7 @@ def classify(indicator, bands, shift=0):
         ndvi = nd(bands["nir"], bands["red"])
         return np.where(
             np.isfinite(mndwi + ndbi + ndvi),
-            ((ndbi > BUILT + shift * 0.05) & ~water & (ndvi < GREEN)).astype(float),
+            ((ndbi > BUILT + shift * INDEX_SHIFT) & ~water & (ndvi < GREEN)).astype(float),
             np.nan,
         )
     return np.where(
@@ -63,20 +79,24 @@ def classify(indicator, bands, shift=0):
 
 
 def composite(rows):
-    return {n: median([b[n] for b, _ in rows]) for n in rows[0][0]}
+    return {name: median([bands[name] for bands, _ in rows]) for name in rows[0][0]}
 
 
 def measure(indicator, pair, grid, mask=None):
+    """Estimate change and sensitivity on the intersection of valid study pixels."""
     mask = grid.mask if mask is None else mask & grid.mask
     area = indicator in ("water", "flood", "built", "burn")
 
-    def layers(b, a, shift):
-        baseline, follow_up = classify(indicator, b, shift), classify(indicator, a, shift)
+    def layers(earlier, later, shift):
+        baseline, follow_up = (
+            classify(indicator, earlier, shift),
+            classify(indicator, later, shift),
+        )
         if indicator == "burn":
             # Self-reference has dNBR zero by definition, not a prior fire inventory.
             return baseline * 0, np.where(
                 np.isfinite(baseline - follow_up),
-                (baseline - follow_up > BURN + shift * 0.05).astype(float),
+                (baseline - follow_up > BURN + shift * INDEX_SHIFT).astype(float),
                 np.nan,
             )
         return baseline, follow_up
@@ -130,8 +150,17 @@ def measure(indicator, pair, grid, mask=None):
             grid.ha if area else float(np.std((follow_up - baseline)[valid])),
         ]
     )
-    evidence = [e for rows in pair for _, sources in rows for e in sources]
-    counts = [len(rows) for rows in pair]
+    # A date may cover the site but miss a small named zone entirely.
+    supported = [
+        [
+            sources
+            for bands, sources in rows
+            if (valid & np.isfinite(next(iter(bands.values())))).any()
+        ]
+        for rows in pair
+    ]
+    evidence = [item for period in supported for sources in period for item in sources]
+    counts = [len(period) for period in supported]
     result = {
         "before": before,
         "after": after,
@@ -152,12 +181,12 @@ def measure(indicator, pair, grid, mask=None):
             sorted(
                 {
                     e["capture_date"][:10]
-                    for _, sources in rows
+                    for sources in rows
                     for e in sources
                     if e["role"] in ("before", "after")
                 }
             )
-            for rows in pair
+            for rows in supported
         ],
     }
     return result, np.where(valid, baseline, np.nan), np.where(valid, follow_up, np.nan)

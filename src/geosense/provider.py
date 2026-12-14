@@ -3,12 +3,13 @@ import json
 import logging
 import math
 import os
+import re
 import socket
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 from xml.etree.ElementTree import ParseError
 
 import certifi
@@ -188,6 +189,8 @@ class Provider:
         self.point = shape(site["location"]).centroid
         self.deadline = time.monotonic() + int(os.getenv("ANALYSIS_TIMEOUT_SECONDS", "150"))
         self.tokens = {}
+        self.terrain_lock = threading.Lock()
+        self.terrain_cache = {}
         self.lock = threading.Lock()
 
     def remaining(self):
@@ -200,6 +203,7 @@ class Provider:
         target = urlsplit(url)
         if target.scheme != "https" or target.netloc not in (
             "services.sandre.eaufrance.fr",
+            "earth-search.aws.element84.com",
             "services-eu1.arcgis.com",
             "planetarycomputer.microsoft.com",
             "archive-api.open-meteo.com",
@@ -231,7 +235,7 @@ class Provider:
                         raise Missing("Metadata limit exceeded")
                 return bytes(buf) if xml else json.loads(buf)
 
-    def search(self, collection, period=None):
+    def search(self, collection, period=None, *, earth_search=False):
         params = {
             "collections": collection,
             "bbox": ",".join(map(str, self.bounds)),
@@ -241,9 +245,14 @@ class Provider:
             params.update(
                 datetime=period["start"] + "T00:00:00Z/" + period["end"] + "T23:59:59Z"
             )
+        endpoint = PC + "/api/stac/v1/search"
+        if earth_search:
+            if collection != DEM:
+                raise Missing("Unsupported terrain collection")
+            endpoint = "https://earth-search.aws.element84.com/v1/search"
         result = []
         for _ in range(2):
-            data = self.get(PC + "/api/stac/v1/search", params)
+            data = self.get(endpoint, params)
             result.extend(
                 item
                 for item in data["features"]
@@ -256,6 +265,12 @@ class Provider:
             )
             token = data.get("context", {}).get("next")
             if not token:
+                # Never follow a catalogue-supplied URL. Reuse only its pagination token.
+                for link in data.get("links", []):
+                    if link.get("rel") == "next":
+                        token = parse_qs(urlsplit(link["href"]).query).get("token", [None])[0]
+                        break
+            if not token:
                 break
             params["token"] = token
         return sorted(
@@ -263,6 +278,8 @@ class Provider:
         )
 
     def band(self, url, collection, grid, nearest):
+        if os.getenv("OFFLINE") == "1":
+            raise Missing("Offline mode enabled")
         account, container = check_asset(collection, url)
         with self.lock:
             if collection not in self.tokens:
@@ -270,6 +287,35 @@ class Provider:
                 self.tokens[collection] = self.get(
                     f"{PC}/api/sas/v1/token/{account}/{container}", {}
                 )["token"].lstrip("?")
+        return self._read_window(url + "?" + self.tokens[collection], grid, nearest)
+
+    def terrain_tile(self, item, grid):
+        """Read an anonymous GLO-30 COG only from the catalogue's public bucket."""
+        if os.getenv("OFFLINE") == "1":
+            raise Missing("Offline mode enabled")
+        tile = item["id"]
+        if item["collection"] != DEM or not re.fullmatch(
+            r"Copernicus_DSM_COG_10_[NS][0-9]{2}_00_[EW][0-9]{3}_00_DEM", tile
+        ):
+            raise Missing("Unexpected terrain item")
+        key = f"{tile}/{tile}.tif"
+        if item["assets"]["data"]["href"] != "s3://copernicus-dem-30m/" + key:
+            raise Missing("Unexpected terrain bucket")
+        host = "copernicus-dem-30m.s3.eu-central-1.amazonaws.com"
+        public(host)
+        pixels = self._read_window("https://" + host + "/" + key, grid, False)
+        source = evidence(
+            "Element 84 Earth Search / AWS",
+            DEM,
+            tile,
+            item["properties"]["datetime"],
+            ["data"],
+            "terrain",
+            *SOURCES[DEM][2:],
+        )
+        return {"data": pixels}, source
+
+    def _read_window(self, url, grid, nearest):
         with (
             rio.Env(
                 GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
@@ -281,7 +327,7 @@ class Provider:
                 GDAL_CACHEMAX=64000000,
                 GDAL_NUM_THREADS="1",
             ),
-            rio.open(url + "?" + self.tokens[collection], driver="GTiff") as src,
+            rio.open(url, driver="GTiff") as src,
             WarpedVRT(
                 src,
                 crs=grid.crs,
@@ -347,18 +393,16 @@ class Provider:
     def rainfall(self, day):
         capture = date.fromisoformat(day)
         expected = [str(capture - timedelta(days=offset)) for offset in range(7, 0, -1)]
-        res = self.get(
-            RAIN,
-            {
-                "latitude": self.point.y,
-                "longitude": self.point.x,
-                "start_date": expected[0],
-                "end_date": expected[-1],
-                "daily": "precipitation_sum",
-                "models": "era5",
-                "timezone": "UTC",
-            },
-        )
+        params = {
+            "latitude": self.point.y,
+            "longitude": self.point.x,
+            "start_date": expected[0],
+            "end_date": expected[-1],
+            "daily": "precipitation_sum",
+            "models": "era5",
+            "timezone": "UTC",
+        }
+        res = self.get(RAIN, params)
         values = res["daily"]["precipitation_sum"]
         if (
             len(values) != 7
@@ -374,4 +418,6 @@ class Provider:
             "latitude": res["latitude"],
             "longitude": res["longitude"],
             "source": "ERA5 via Open-Meteo",
+            "request": params,
+            "daily_mm": values,
         }

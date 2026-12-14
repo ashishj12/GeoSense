@@ -9,7 +9,7 @@ from pathlib import Path
 from shapely.geometry import shape
 
 from . import review, river
-from .analysis import measure
+from .analysis import measure, median
 from .answers import describe
 from .artifacts import write
 from .geometry import project
@@ -46,7 +46,8 @@ def prepare_result(site, plan, question, evidence):
         r"\b(\d+(?:\.\d+)?)\s*(?:m|metres?|meters?)\s*(?:wide|long|structure|dam|weir|barrier)",
         question.lower(),
     )
-    undersized = bool(small and float(small[1]) < 20)
+    resolution = 30 if periods["before"]["end"] < "2015-06-23" else 20
+    undersized = bool(small and float(small[1]) < resolution)
     state = "Uncertain"
     window = {
         "earliest": None,
@@ -98,6 +99,8 @@ def prepare_result(site, plan, question, evidence):
         notes.append("Baseline predates supported optical sensors.")
         invalid_periods = True
 
+    if invalid_periods and kind == "presence":
+        values["presence"]["status"] = "Uncertain"
     return result, state, window, not invalid_periods and not undersized
 
 
@@ -131,11 +134,17 @@ def assess(result, plan, state, window, evidence, comparable):
     kind, indicators = plan.kind, plan.indicators
     is_river = kind == "river_barrier_removal"
     rows = [row for row in values.values() if "before" in row]
-    sparse = any(min(r["scene_count"]) < 3 for r in rows)
+    zones = [zone for row in rows for zone in row.get("zones", {}).values()]
+    for side in ("upstream", "downstream"):
+        reach = result.get("upstream_downstream_measurements", {}).get(side, {})
+        zones.extend(value for value in reach.values() if "scene_count" in value)
+    sparse = any(min(row["scene_count"]) < 3 for row in rows + zones)
     if sparse:
         notes.append("Fewer than three usable dates in a period.")
     if not rows and indicators:
         notes.append("Insufficient comparable observations.")
+    if any(row["coverage"] < 0.01 for row in rows):
+        notes.append("Less than 1% of the study area supports this comparison.")
     if is_river:
         result["barrier_status"] = review.river_decision(
             state, window, result, comparable, sparse
@@ -149,6 +158,8 @@ def assess(result, plan, state, window, evidence, comparable):
         or (is_river and result["barrier_status"] == "Uncertain")
         or kind == "presence"
         or len(rows) < len(indicators)
+        or any("incomplete" in note.lower() for note in notes)
+        or any(row["coverage"] < 0.01 for row in rows)
     )
     high = all(
         r["coverage"] >= 0.9 and abs(r["difference"]) > 2 * r["uncertainty"] for r in rows
@@ -196,7 +207,17 @@ def record_measurement(result, site, indicator, grid, pair, reaches, root):
     row, before, after = measure(indicator, pair, grid)
     if site["zones"]:
         row["zones"] = zones(site, indicator, pair, grid, notes)
-    row["artifacts"] = write(root, grid, indicator, row, before, after)
+    # Use a measured band shared by both periods. No extra imagery requests.
+    if indicator == "flood":
+        band, label, low, high = "db", "VV backscatter (dB)", -30, 0
+    elif indicator in ("vegetation", "burn"):
+        band, label, low, high = "nir", "Near-infrared reflectance", 0, 0.6
+    else:
+        band, label, low, high = "green", "Green reflectance", 0, 0.3
+    images = [median([bands[band] for bands, _ in rows]) for rows in pair]
+    row["artifacts"] = write(
+        root, grid, indicator, row, before, after, signal=(label, low, high, images)
+    )
     result["values"][indicator] = row
     result["units"][indicator] = row["unit"]
     result["uncertainty"][indicator] = row["uncertainty"]
@@ -240,6 +261,10 @@ def collect(provider, site, plan, result, evidence, root):
             except SOURCE_ERRORS as exc:
                 notes.append(requested + " - " + reason(exc))
                 continue
+            if source == LS:
+                notes.append(
+                    "Landsat instruments and spectral responses may differ across periods."
+                )
             if fallback:
                 notes.append(fallback + ". Using Landsat.")
             for indicator in indicators:
@@ -260,6 +285,15 @@ def analyse(site: dict, plan: AnalysisPlan, question: str, root: Path) -> dict:
     result, state, window, can_measure = prepare_result(site, plan, question, evidence)
     if can_measure:
         collect(provider, site, plan, result, evidence, root)
+    if result.get("connected_reaches"):
+        zones = result["upstream_downstream_measurements"]
+        if any(
+            not {"water", "flood"}.issubset(zones.get(side, {}))
+            for side in ("upstream", "downstream")
+        ):
+            result["caveats"].append("Reach comparisons incomplete for water or flood.")
+        if any(zones.get("water_path", {}).get(side) is None for side in ("before", "after")):
+            result["caveats"].append("Water path incomplete at channel endpoints.")
     comparable = compare_rainfall(provider, result)
     assess(result, plan, state, window, evidence, comparable)
     result["answer"] = describe(result, plan.language)

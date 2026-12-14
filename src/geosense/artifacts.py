@@ -20,7 +20,7 @@ def atomic(path, data):
     os.replace(handle.name, path)
 
 
-def write(root, grid, indicator, row, baseline, follow_up):
+def write(root, grid, indicator, row, baseline, follow_up, *, signal=None):
     files = {}
 
     def save(key, suffix, data):
@@ -70,15 +70,28 @@ def write(root, grid, indicator, row, baseline, follow_up):
         json.dumps({"type": "FeatureCollection", "features": features}).encode(),
     )
 
+    def png(name, pixels):
+        buf = io.BytesIO()
+        Image.fromarray(pixels).save(buf, format="PNG")
+        save(name, "png", buf.getvalue())
+
+    if signal is not None:
+        band, low, high, images = signal
+        row["source_display"] = {"band": band, "minimum": low, "maximum": high}
+        for period, image in zip(("before", "after"), images, strict=True):
+            gray = (255 * np.nan_to_num((image - low) / (high - low)).clip(0, 1)).astype(
+                "uint8"
+            )
+            alpha = np.where(valid & np.isfinite(image), 255, 0).astype("uint8")
+            png("signal_" + period, np.stack([gray, gray, gray, alpha], axis=-1))
+
     for name, layer in [("before", baseline), ("after", follow_up)]:
         intensity = np.nan_to_num(layer if row["unit"] == "ha" else (layer + 1) / 2).clip(0, 1)
         pixels = np.stack(
             [230 - 190 * intensity, 227 - 106 * intensity, 210 - 25 * intensity, 255 * valid],
             axis=-1,
         ).astype("uint8")
-        buf = io.BytesIO()
-        Image.fromarray(pixels).save(buf, format="PNG")
-        save(name, "png", buf.getvalue())
+        png(name, pixels)
     save(
         "metadata",
         "json",

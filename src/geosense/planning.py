@@ -51,11 +51,23 @@ def plan(request: dict, site: dict, today: date | None = None) -> AnalysisPlan:
     text = request["question"].lower()
     river = bool(
         re.search(
-            r"\b(?:barrier|weir|dam|upstream|downstream|presa|river removal|connected reach)\w*",
+            r"\b(?:barriers?|weirs?|dams?|upstream|downstream|presa|river removal|connected reach(?:es)?)\b",
             text,
         )
     )
     targets = request.get("indicators") or [text]
+    if request.get("indicators"):
+        require(
+            all(
+                any(
+                    re.fullmatch(pattern, item.lower())
+                    for pattern in INDICATOR_PATTERNS.values()
+                )
+                or item.lower() in INDICATOR_PATTERNS
+                for item in targets
+            ),
+            "Unsupported indicator",
+        )
     indicators = [
         indicator
         for indicator, pattern in INDICATOR_PATTERNS.items()
@@ -65,7 +77,11 @@ def plan(request: dict, site: dict, today: date | None = None) -> AnalysisPlan:
         indicators = ["water", "vegetation", "built"]
     if river:
         indicators = list(dict.fromkeys(indicators + ["water", "flood"]))
-    structure = bool(re.search("structure|disappear|still present|appeared", text))
+    structure = bool(
+        re.search(
+            r"\b(?:structures?|buildings?|bridges?|still present|disappeared|appeared)\b", text
+        )
+    )
     if river:
         kind = "river_barrier_removal"
     elif structure:
@@ -107,7 +123,7 @@ def comparison_periods(request: dict, site: dict, text: str, today: date) -> dic
     if event:
         year = date.fromisoformat(event[:10]).year
         start, end = year - 1, year + 1
-    if re.search(r"\b(latest|today|current|now)\b", text) and not event:
+    if re.search(r"\b(latest|today|current|now)\b", text) and not event and not years:
         end = [str(today - timedelta(days=45)), str(today)]
         start = [str(date.fromisoformat(pattern) - timedelta(days=365)) for pattern in end]
     periods = {

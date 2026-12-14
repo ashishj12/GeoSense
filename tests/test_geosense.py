@@ -271,3 +271,40 @@ def test_cache(client, monkeypatch):
             == key
         )
     assert len(calls) == 2
+
+
+def test_stale_site_read_is_rejected(client):
+    question = {
+        "question_id": "first",
+        "location": [25.04, 121.51],
+        "question": "What is the latest water area?",
+    }
+    response = client.post("/ask", json=question)
+    path = "/sites/" + response.headers["x-site-id"]
+    assert response.headers["x-analysis-cache"] == "miss"
+    for endpoint in ("indicators", "evidence"):
+        assert client.get(path + "/" + endpoint + "?question_id=other").status_code == 409
+        assert client.get(path + "/" + endpoint + "?question_id=first").json() == []
+
+
+def test_example_is_an_input_only(client):
+    example = client.get("/example").json()
+    assert set(example) == {"location", "question", "radius_m"}
+    result = client.post("/ask", json=example).json()
+    assert result["needs_review"] and not result["values"]
+
+
+def test_unrecognized_indicator_and_malformed_geometry(client):
+    for extra in (
+        {"indicators": ["ozone"]},
+        {"location": {"type": "Feature", "geometry": None}},
+        {"location": {"type": "Polygon", "coordinates": [[]]}},
+    ):
+        response = client.post(
+            "/ask", json={"location": [10, 12], "question": "How much water?", **extra}
+        )
+        assert response.status_code == 422
+
+
+def test_damage_is_not_a_dam():
+    assert plan({"question": "How much fire damage in 2018 and 2021?"}, {}).kind == "change"

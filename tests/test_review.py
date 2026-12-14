@@ -90,6 +90,17 @@ def test_river_review_rules():
         "periods": {"before": {"end": "2018-01-01"}, "after": {"start": "2021-01-01"}},
         "caveats": [],
     }
+    assert review.river_decision("Absent", window, result, True, False) == "Uncertain"
+    result["connected_reaches"] = {}
+    for side in ("upstream", "downstream"):
+        result["connected_reaches"][side] = {
+            "type": "LineString",
+            "coordinates": [[0, 0], [1, 1]],
+        }
+        result["upstream_downstream_measurements"][side] = {
+            "water": {"before": 2, "after": 3},
+            "flood": {"before": 1, "after": 1},
+        }
     assert review.river_decision("Absent", window, result, True, False) == "Absent"
     for hydro, sparse in [(False, False), (True, True)]:
         assert review.river_decision("Absent", window, result, hydro, sparse) == "Uncertain"
@@ -138,3 +149,15 @@ def test_insufficient(monkeypatch, tmp_path, question):
         .json()
     )
     assert not r["evidence"] and not r["values"] and r["needs_review"] and r["caveats"]
+
+
+def test_trace_stops_before_selecting_a_tributary():
+    from shapely.geometry import Point
+
+    lines = [
+        LineString([(-400, 0), (-200, 0), (200, 0), (400, 0)]),
+        LineString([(-400, 10), (-200, 0)]),
+    ]
+    reaches = river.trace(lines, Point(0, 0), lambda point: -point[0], 350)
+    assert reaches["upstream"].coords[-1] == (-200, 0)
+    assert reaches["downstream"].coords[-1] == (350, 0)

@@ -1,0 +1,17 @@
+**
+!runtime.lock
+!src/**
+!schemas/**
+!data/development_sites.json
+!data/reviewed_observations.geojson
+!data/development_questions.jsonl
+!outputs/*.jsonl
+!outputs/*.tif
+!outputs/*.geojson
+!outputs/*.png
+!outputs/*.json
+!frontend/**
+frontend/node_modules
+frontend/dist
+**/.env*
+**/__pycache__

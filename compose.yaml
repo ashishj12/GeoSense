@@ -1,9 +1,22 @@
 services:
   api:
-    build: ./starter_app
+    build: .
+    environment:
+      CACHE_DIR: /store
+      ENABLE_OVERPASS: ${ENABLE_OVERPASS:-0}
+      OFFLINE: ${OFFLINE:-0}
+      MAX_SCENES_PER_PERIOD: ${MAX_SCENES_PER_PERIOD:-3}
+      ANALYSIS_TIMEOUT_SECONDS: ${ANALYSIS_TIMEOUT_SECONDS:-150}
+      MAX_AREA_KM2: ${MAX_AREA_KM2:-100}
+      MAX_PIXELS: ${MAX_PIXELS:-500000}
+    volumes: ["store:/store"]
+    cpus: 4
+    mem_limit: 16g
     ports: ["127.0.0.1:8000:8000"]
     read_only: true
     tmpfs: ["/tmp:size=64m,noexec,nosuid,nodev"]
     cap_drop: ["ALL"]
     security_opt: ["no-new-privileges:true"]
     pids_limit: 256
+volumes:
+  store:

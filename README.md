@@ -10,7 +10,7 @@ Use Docker Compose v2 with Linux containers, four CPUs and 16 GiB RAM. The first
 docker compose up -d --build --wait
 ```
 
-Open [GeoSense](http://127.0.0.1:8000). Choose **Load water example**, **Preview area**, then **Run analysis**. Compare the median satellite band with the derived mask using **Display**. Open **Evidence** for item IDs, dates and attribution. The [demo](submission/demo.webm) runs locally.
+Open [GeoSense](http://127.0.0.1:8000). Choose **Load water example**, **Preview area**, then **Run analysis**. Compare the median satellite band with the derived mask using **Display**. Open **Evidence** for item IDs, dates and attribution. The [demo](demo.webm) runs locally.
 
 **For recent observations**, ask “What is the latest water area?” The service searches back 45 days and compares with 365 days earlier. Check actual acquisition dates. Clouds, revisit schedules and catalogue publication delay the newest usable observation.
 
@@ -65,7 +65,7 @@ flowchart LR
 | Turbidity and chlorophyll | Water-only D(red, green) and D(red edge, red). Both are uncalibrated proxies. |
 | Flood proxy | Matched Sentinel-1 RTC orbits, median-filtered VV below −17 dB, JRC water occurrence below 90% and terrain slope below 0.15 |
 
-The [method note](submission/method-note.pdf) gives quality masks, thresholds and failure cases. Sensitivity uses scene spread, threshold shifts and spatial variability. Confidence bands are heuristic. Missing observations, sparse dates or incompatible hydrology trigger review.
+The [method note](method-note.pdf) gives quality masks, thresholds and failure cases. Sensitivity uses scene spread, threshold shifts and spatial variability. Confidence bands are heuristic. Missing observations, sparse dates or incompatible hydrology trigger review.
 
 [River analysis](src/geosense/river.py) queries mapped European waterways and Sandre records, directs channels using DEM elevation, stops at ambiguous junctions and compares 60 m corridors on each side. Wetted width is a proxy. A water path requires connected pixels. Neither inventory edits nor changing water area establish physical removal. Independently reviewed observations may be supplied in `data/reviewed_observations.geojson` following [review.py](src/geosense/review.py). Neither supplied river question established a removal date or causal effect.
 

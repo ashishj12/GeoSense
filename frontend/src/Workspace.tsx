@@ -5,6 +5,8 @@ import { useAnalysis } from "./useAnalysis";
 export function Workspace() {
   const {
     location,
+    example,
+    loadExample,
     question,
     radius,
     before,
@@ -132,19 +134,11 @@ export function Workspace() {
               }}
               placeholder="How has water area changed since 2020?"
             />
-            <button
-              type="button"
-              className="example"
-              onClick={() => {
-                pick("45.01, 10.01");
-                setRadius("1000");
-                setBefore("");
-                setAfter("");
-                ask("Has water extent changed here since 2020?");
-              }}
-            >
-              Load water example
-            </button>
+            {example && (
+              <button type="button" className="example" onClick={loadExample}>
+                Load water example
+              </button>
+            )}
             <button className="primary">Run analysis</button>
             {reports.length > 0 && (
               <details>

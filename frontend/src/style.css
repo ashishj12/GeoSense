@@ -367,3 +367,22 @@ dialog {
     animation: none !important;
   }
 }
+
+.caveats {
+  margin: 12px 0;
+  padding-left: 20px;
+  color: #52636a;
+}
+.caveats li + li {
+  margin-top: 4px;
+}
+article h2:focus-visible {
+  outline-offset: 3px;
+}
+
+.display-mode {
+  margin-top: 12px;
+}
+.display-mode select {
+  max-width: 100%;
+}

@@ -1,29 +1,55 @@
 import { useState, useEffect, useRef } from "react";
 import type { Row, Answer, Report } from "./api";
 function Comparison({ rows }: { rows: Row[] }) {
+  const [showSignal, setShowSignal] = useState(true);
   const [name, select] = useState(rows[0].name);
   const row = rows.find((r) => r.name === name) || rows[0];
+  const signal = showSignal && row.source_display;
   return (
     <section>
       <h2>Observation comparison</h2>
-      <label>
-        Layer{" "}
-        <select value={row.name} onChange={(e) => select(e.target.value)}>
-          {rows.map((r) => (
-            <option key={r.name}>{r.name}</option>
-          ))}
-        </select>
-      </label>
+      {rows.length > 1 && (
+        <label>
+          Layer{" "}
+          <select value={row.name} onChange={(e) => select(e.target.value)}>
+            {rows.map((r) => (
+              <option key={r.name}>{r.name}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {row.source_display && (
+        <label className="display-mode">
+          Display
+          <select
+            aria-label="Display"
+            value={signal ? "signal" : "analysis"}
+            onChange={(event) => setShowSignal(event.target.value === "signal")}
+          >
+            <option value="signal">{row.source_display.band}</option>
+            <option value="analysis">
+              {row.name} {row.unit === "ha" ? "mask" : "index"}
+            </option>
+          </select>
+        </label>
+      )}
       <div className="pair">
         {["before", "after"].map((key, i) => (
           <figure key={key}>
             <figcaption>
               {i ? "After" : "Before"} · {row.dates[i].join(", ")}
             </figcaption>
-            {row.artifacts?.[key] ? (
+            {row.artifacts?.[signal ? "signal_" + key : key] ? (
               <img
-                alt={row.name + " " + key + " chip unavailable"}
-                src={"/artifacts/" + row.artifacts[key]}
+                alt={
+                  (signal ? signal.band : row.name) +
+                  " " +
+                  key +
+                  " comparison layer"
+                }
+                src={
+                  "/artifacts/" + row.artifacts[signal ? "signal_" + key : key]
+                }
               />
             ) : (
               "Not available"
@@ -32,13 +58,29 @@ function Comparison({ rows }: { rows: Row[] }) {
         ))}
       </div>
       <p>
-        Blue indicates{" "}
-        {row.unit === "ha" ? "classified pixels" : "higher index values"}.
-        Transparent pixels lack common observations.
+        Common coverage {(row.coverage * 100).toFixed(1)}% of the area. Relative
+        change{" "}
+        {row.percent_change === null
+          ? "undefined for a zero baseline"
+          : row.percent_change.toFixed(1) + "%"}
+        .
       </p>
+      {signal ? (
+        <p>
+          Median {signal.band.toLowerCase()} on the comparison grid. Black
+          represents {signal.minimum} and white represents {signal.maximum}.
+          Transparent pixels lack common observations.
+        </p>
+      ) : (
+        <p>
+          Blue indicates{" "}
+          {row.unit === "ha" ? "classified pixels" : "higher index values"}.
+          Transparent pixels lack common observations.
+        </p>
+      )}
       {Object.entries(row.artifacts || {}).map(([key, id]) => (
         <a key={key} href={"/artifacts/" + id} download>
-          {key} ↓
+          {key.replace("_", " ")} ↓
         </a>
       ))}
     </section>
@@ -158,7 +200,14 @@ export function Results({ answer }: { answer: Report }) {
         {answer.confidence} confidence
       </strong>
       {rows.length > 0 && <Measures rows={rows} />}
-      <p>{answer.answer}</p>
+      <p>{answer.answer.split(answer.caveats[0] || "\u0000")[0]}</p>
+      {answer.caveats.length > 0 && (
+        <ul className="caveats">
+          {Array.from(new Set(answer.caveats)).map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      )}
       {!rows.length && <p>Measurements and comparison chips unavailable.</p>}
       {answer.barrier_status && (
         <details>

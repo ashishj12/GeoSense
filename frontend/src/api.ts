@@ -15,6 +15,9 @@ export type Row = {
   difference: number;
   uncertainty: number;
   unit: string;
+  source_display?: { band: string; minimum: number; maximum: number };
+  coverage: number;
+  percent_change: number | null;
   scene_count: number[];
   artifacts: Record<string, string>;
   dates: string[][];

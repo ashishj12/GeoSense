@@ -48,8 +48,24 @@ with sync_playwright() as pw:
     page.set_viewport_size({"width": 390, "height": 844})
     capture("mobile-answer")
     page.set_viewport_size({"width": 1024, "height": 768})
+    if not page.locator("figure img").count():
+        print(
+            "Live request returned no chips. Verifying saved observation controls.", flush=True
+        )
+        page.get_by_text("Saved development runs").click()
+        page.locator(".report").last.click()
+        page.get_by_text("Saved development runs").click()
     page.locator("article details").last.locator("summary").click()
     capture("answer")
+    display = page.get_by_role("combobox", name="Display")
+    expect(display).to_be_visible()
+    page.locator("figure img").first.evaluate("img=>img.decode()")
+    signal = page.locator("figure img").first.get_attribute("src")
+    display.select_option("analysis")
+    page.locator("figure img").first.evaluate("img=>img.decode()")
+    if signal == page.locator("figure img").first.get_attribute("src"):
+        raise ValueError("Signal and mask control did not change the layer")
+    capture("mask")
     print(page.locator("article").inner_text()[:400], flush=True)
     for link in page.locator("article a").all():
         if page.request.get("http://127.0.0.1:8000" + link.get_attribute("href")).status != 200:

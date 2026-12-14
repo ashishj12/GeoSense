@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from playwright.sync_api import TimeoutError as BrowserTimeout
 from playwright.sync_api import sync_playwright
 
 with sync_playwright() as pw:
@@ -33,12 +34,23 @@ with sync_playwright() as pw:
     page.get_by_text("Fit area").wait_for()
     pause()
     click("Run analysis")
-    page.locator("article").wait_for(timeout=170000)
+    try:
+        page.locator("article").wait_for(timeout=30000)
+    except BrowserTimeout:
+        click("Stop waiting")
+        page.get_by_role("alert").wait_for()
+    if not page.locator("figure img").count():
+        pause(3)
+        click("Saved development runs")
+        page.locator(".report").last.click()
+        click("Saved development runs")
     page.locator("figure img").first.wait_for()
     pause(5)
     page.locator("article").scroll_into_view_if_needed()
     page.locator("article h2").first.evaluate("(el)=>el.scrollIntoView({behavior:'smooth'})")
-    pause(7)
+    pause(5)
+    page.get_by_role("combobox", name="Display").select_option("analysis")
+    pause(4)
     page.locator("article summary").last.click()
     page.locator("article details").last.evaluate(
         "(el)=>el.scrollIntoView({behavior:'smooth'})"

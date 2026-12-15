@@ -1,0 +1,275 @@
+1
+00:00:00,895 --> 00:00:05,135
+Imagine you have to decide whether
+a river restoration worked.
+
+2
+00:00:05,560 --> 00:00:10,546
+A colleague sends you two pictures of the
+valley. There's more water in the first one.
+
+3
+00:00:10,971 --> 00:00:14,080
+Before you write that down,
+what would you want to know?
+
+4
+00:00:16,007 --> 00:00:18,476
+Start at the edge of this photograph.
+
+5
+00:00:18,901 --> 00:00:23,119
+Those bright patches are clouds.
+They hide the fields underneath.
+
+6
+00:00:23,544 --> 00:00:26,752
+Count a hidden field as dry land, and your
+
+7
+00:00:26,752 --> 00:00:29,960
+result can change even if the river hasn't moved.
+
+8
+00:00:32,147 --> 00:00:35,569
+Then there's timing.
+Compare a wet winter with a dry
+
+9
+00:00:35,569 --> 00:00:38,648
+summer, and you may just
+be measuring the seasons.
+
+10
+00:00:39,073 --> 00:00:42,972
+And if a dam really did
+come down, would a smaller
+
+11
+00:00:42,972 --> 00:00:45,808
+reservoir tell you anything
+about flood risk downstream?
+
+12
+00:00:48,126 --> 00:00:50,296
+Keep your eye on that bend.
+
+13
+00:00:50,721 --> 00:00:53,830
+Seven years later, the reservoir is gone.
+
+14
+00:00:55,565 --> 00:00:58,205
+This is the Sélune, in Normandy.
+
+15
+00:00:58,630 --> 00:01:00,438
+Where did the water go?
+
+16
+00:01:02,054 --> 00:01:04,715
+That's the problem GeoSense takes on.
+
+17
+00:01:05,140 --> 00:01:09,863
+Give it a place and a question.
+It finds observations you can compare,
+
+18
+00:01:09,863 --> 00:01:13,860
+measures the change, and keeps
+the trail back to each source.
+
+19
+00:01:14,285 --> 00:01:18,908
+Let's try it on a river where we can
+also check the historical record.
+
+20
+00:01:21,264 --> 00:01:25,760
+I set a radius of fifteen hundred
+metres around the old dam.
+
+21
+00:01:26,185 --> 00:01:30,681
+Then I asked GeoSense if it
+had been removed since 2019.
+
+22
+00:01:32,794 --> 00:01:34,730
+The dates matter here.
+
+23
+00:01:35,155 --> 00:01:39,352
+In August 2019, demolition was already under way.
+
+24
+00:01:39,777 --> 00:01:45,190
+A later report puts the work
+across two years, 2019 and 2020.
+
+25
+00:01:46,421 --> 00:01:49,061
+Now follow the river back upstream.
+
+26
+00:01:49,486 --> 00:01:52,595
+This is where the reservoir used to spread out.
+
+27
+00:01:53,990 --> 00:01:57,590
+The opening photographs
+each captured a single day.
+
+28
+00:01:58,015 --> 00:02:03,342
+For the measurement, GeoSense found
+three usable days in July of each year.
+
+29
+00:02:03,767 --> 00:02:08,592
+It filters out poor observations,
+then takes the middle value at
+
+30
+00:02:08,592 --> 00:02:12,978
+each pixel. That makes a single
+unusual reading less influential.
+
+31
+00:02:14,705 --> 00:02:18,518
+These are the July observations GeoSense used.
+
+32
+00:02:18,943 --> 00:02:22,287
+Watch what happens when I
+switch on the water mask.
+
+33
+00:02:23,933 --> 00:02:29,836
+Why is that patch blue? Water often reflects
+more green light than shortwave infrared.
+
+34
+00:02:30,261 --> 00:02:35,568
+GeoSense takes the difference between
+those signals and divides by their sum.
+
+35
+00:02:35,993 --> 00:02:40,040
+Here, a positive result puts
+the pixel in the water mask.
+
+36
+00:02:41,847 --> 00:02:46,513
+Upstream, the blue pixels
+once covered 6.56 hectares.
+
+37
+00:02:46,938 --> 00:02:50,133
+In the later image, none passed the water test.
+
+38
+00:02:51,614 --> 00:02:53,699
+Zero is a tricky number.
+
+39
+00:02:54,124 --> 00:02:56,571
+Each square is twenty metres wide.
+
+40
+00:02:56,996 --> 00:03:01,385
+A stream can run through one and
+still be too narrow to register.
+
+41
+00:03:02,911 --> 00:03:06,061
+There's another question
+hidden in this map. Can we
+
+42
+00:03:06,061 --> 00:03:09,561
+follow a continuous path
+of water past the old dam?
+
+43
+00:03:09,986 --> 00:03:15,804
+The test needs a connected chain of water
+pixels reaching both ends of the mapped section.
+
+44
+00:03:16,229 --> 00:03:20,064
+Here the satellite evidence
+leaves that question open.
+
+45
+00:03:21,776 --> 00:03:23,371
+And what about flooding?
+
+46
+00:03:23,796 --> 00:03:28,419
+The radar picked up less inundation,
+but the rainfall was different.
+
+47
+00:03:28,844 --> 00:03:32,209
+Downstream, too little of
+the reach could be compared.
+
+48
+00:03:33,848 --> 00:03:37,491
+You can check the dates and
+the satellite scenes yourself.
+
+49
+00:03:37,916 --> 00:03:41,131
+The raster and polygons are there to download.
+
+50
+00:03:42,822 --> 00:03:47,126
+Here's a second case you can open
+without an internet connection.
+
+51
+00:03:47,551 --> 00:03:51,122
+In saved run three, the water estimate rose from
+
+52
+00:03:51,122 --> 00:03:54,692
+zero point zero eight to zero point six hectares.
+
+53
+00:03:55,117 --> 00:03:57,159
+That looks like a clear increase.
+
+54
+00:03:58,943 --> 00:04:02,734
+But the difference is only
+zero point five two hectares.
+
+55
+00:04:03,159 --> 00:04:09,404
+Varying the assumptions gives a sensitivity
+estimate of zero point eight two hectares.
+
+56
+00:04:09,829 --> 00:04:15,029
+That's larger than the change itself.
+I wouldn't report a gain on that evidence.
+
+57
+00:04:17,051 --> 00:04:20,053
+The records tell us the dam came down.
+
+58
+00:04:20,478 --> 00:04:23,971
+We can see the footprint
+of the reservoir disappear.
+
+59
+00:04:24,396 --> 00:04:27,207
+Did that make the valley safer from floods?
+
+60
+00:04:27,632 --> 00:04:30,143
+These pictures alone can't tell us.

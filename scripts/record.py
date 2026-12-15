@@ -74,5 +74,5 @@ with sync_playwright() as pw:
     page.locator("article h2").first.evaluate("(el)=>el.scrollIntoView({behavior:'smooth'})")
     pause(7)
     ctx.close()
-    video.save_as(Path("demo.webm"))
+    video.save_as(Path(".local/recording.webm"))
     browser.close()

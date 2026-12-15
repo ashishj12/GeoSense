@@ -8,7 +8,7 @@ Ready for local evaluation and manual release review. Scientific accuracy on wit
 
 ## Assessment basis
 
-The [challenge capture](docs/CHALLENGE_REQUIREMENTS.txt), [specification](challenge/CHALLENGE_SPEC.md), [review context](challenge/REVIEW_CONTEXT_UPDATE.md), [change log](challenge/CHANGELOG.md), [packaging instructions](challenge/PACKAGING.md), [organizer resources](challenge/organizer_resources/), [starter](challenge/starter_app/), [evaluation script](challenge/evaluation/validate_submission.py) and [canonical schemas](schemas/) govern the assessment. The checkout started clean at a16a186. The supplied originals match the preceding verified source revision. No additional forum decisions were supplied.
+The [challenge capture](CHALLENGE_REQUIREMENTS.txt), [specification](../challenge/CHALLENGE_SPEC.md), [review context](../challenge/REVIEW_CONTEXT_UPDATE.md), [change log](../challenge/CHANGELOG.md), [packaging instructions](../challenge/PACKAGING.md), [organizer resources](../challenge/organizer_resources/), [starter](../challenge/starter_app/), [evaluation script](../challenge/evaluation/validate_submission.py) and [canonical schemas](../schemas/) govern the assessment. The checkout started clean at a16a186. The supplied originals match the preceding verified source revision. No additional forum decisions were supplied.
 
 The draft river example omits required fields. Use the strict answer schema and the canonical physical enums. Keep document details inside values and removal_window. The four core routes plus health are served. The illustrative reference polygons coincide despite separate manifest points. Manifest locations control requests. The official seven-category 100-point table takes precedence over differing review text. No sample answers are ground truth.
 
@@ -26,7 +26,7 @@ These five gates add one pass, one partial, two unverified and one deferred. Acr
 
 ## River evidence and hydrology
 
-[Source records and attribution](docs/DATA_AND_LICENSES.md) identify every document. [The inventory](data/reviewed_observations.geojson) is queried by distance, category and date. No question ID selects an outcome. Observations are limited to reviewed objects within 50 m. A disappearance alone does not establish removal. Stable states do not require a transition. Inventory and dated map agreement can inform a state. A map deletion, a publication or an edit timestamp cannot establish an exact work day.
+[Source records and attribution](DATA_AND_LICENSES.md) identify every document. [The inventory](../data/reviewed_observations.geojson) is queried by distance, category and date. No question ID selects an outcome. Observations are limited to reviewed objects within 50 m. A disappearance alone does not establish removal. Stable states do not require a transition. Inventory and dated map agreement can inform a state. A map deletion, a publication or an edit timestamp cannot establish an exact work day.
 
 | Fresh-cache input | Seconds | Observed outcome |
 | --- | ---: | --- |
@@ -62,13 +62,13 @@ Independent numerical checks used 300 optical samples and four uniform radar pow
 - The development command passed 94 tests, Ruff checks and formatting, the official validator, layer verification, Prettier, TypeScript and Vite. The complete in-place suite passed 95 including the organizer integrity check. Rasterio georeferencing and deprecation warnings were promoted to errors. Serializing GDAL mask creation eliminated the intermittent warning in these runs. No PyProj or NumPy warning recurred. A separate all-warning diagnostic raised ResourceWarning from the organizer test_contract.py line 14 opening a file without closing it. That file remains unchanged.
 - TestClient and local Uvicorn exercised offline operation. Chrome inspected the local document links and the Docker map, live imagery, masks, error states, evidence, keyboard focus, downloads and saved-report reset. Screens included 390, 1024, 1280 and 1440 px widths. A second Docker run displayed the French river legend. The reviewed three-page method note fits its limit. Poppler emitted font lookup notices but rendered all pages legibly. The existing 66.88 s local clip was preserved.
 - Docker Compose reported healthy, UID 10001, read-only root, four CPUs, 16 GiB, no GPU request. Vegetation for 2020 and 2024 returned six sources per request. Point 10.6065 45.5214 with 730 m radius took 15.469 s cold and 0.063 s cached. A polygon took 6.75 and 0.062 s. These are observed misses and hits against 180/15 s targets. Network failures can exhaust the work budget.
-- OpenGrep 2.1.0 reported 126 files and 554 rules with zero findings or errors. Normal size and directory skips applied. Trivy 0.77.0 with database dated 2026-12-14 07:10 UTC reported no vulnerabilities, secrets or misconfiguration findings in the applicable image and source scans. Licence findings were 41 low and 12 medium. Python automatic licence detection was incomplete. scripts/licenses.py checked installed Python pins and npm lock metadata. pip check and npm audit passed. Refer to [licences](docs/LIBRARIES.md). The local scan is not the external release gate.
+- OpenGrep 2.1.0 reported 126 files and 554 rules with zero findings or errors. Normal size and directory skips applied. Trivy 0.77.0 with database dated 2026-12-14 07:10 UTC reported no vulnerabilities, secrets or misconfiguration findings in the applicable image and source scans. Licence findings were 41 low and 12 medium. Python automatic licence detection was incomplete. scripts/licenses.py checked installed Python pins and npm lock metadata. pip check and npm audit passed. Refer to [licences](LIBRARIES.md). The local scan is not the external release gate.
 - Production source review found no coordinate, question-ID, site-specific answer, synthetic evidence or benchmark-year branches. Registration overrides no longer change stored defaults. Cache identity includes the method version, time budget, geometry, plan, question and provider settings. Concurrent identical requests share computation. Test doubles remain in tests. Removed duplicate planning checks and obsolete release path rewrites. Only obsolete generated layers were retired. No organizer inputs, user files or dependencies were deleted.
 - The viewer is intended for local evaluation. It lacks multi-user authentication and encrypted storage. Public network calls reveal requested bounds. Use the configured loopback binding. The read-only container, fixed hosts, no redirects, body limits and artifact name validation reduce exposure.
 
 ### Reproduction
 
-From an activated Python 3.12 environment set PYTHONPATH to src as described in [README](README.md). Run the refresh only in a fresh directory. Network and catalogue changes can alter scene selection.
+From an activated Python 3.12 environment set PYTHONPATH to src as described in [README](../README.md). Run the refresh only in a fresh directory. Network and catalogue changes can alter scene selection.
 
 ```sh
 npm ci --prefix frontend --ignore-scripts
@@ -105,137 +105,137 @@ No official score is estimated. Build failure, nonreproducibility, hardcoded ans
 
 ## Constraint matrix
 
-PASS means the named behavior was exercised or directly checked. PARTIAL identifies incomplete coverage. FAIL denotes an unmet deliverable. UNVERIFIED denotes an unavailable test or external dependency. Module names refer to [the backend](src/geosense/), [viewer](frontend/src/), [tests](tests/) and [verification tools](scripts/).
+PASS means the named behavior was exercised or directly checked. PARTIAL identifies incomplete coverage. FAIL denotes an unmet deliverable. UNVERIFIED denotes an unavailable test or external dependency. Module names refer to [the backend](../src/geosense/), [viewer](../frontend/src/), [tests](../tests/) and [verification tools](../scripts/).
 
 ### REQ_01 Location, geometry and request input handling · PASS
 
 | Check | Result | Implementation and evidence |
 | --- | --- | --- |
-| [CONSTR_01](challenge/REVIEW_CONTEXT_UPDATE.md#L167) | PASS | geometry.geometry • site & polygon tests • pairs, WKT, GeoJSON Feature and polygon |
-| [CONSTR_02](challenge/REVIEW_CONTEXT_UPDATE.md#L171) | PASS | geometry.angle • decimal, hemisphere and DMS resolve in latitude-first order |
-| [CONSTR_03](challenge/REVIEW_CONTEXT_UPDATE.md#L175) | PASS | geometry.resolve • manifest and absent inputs tested |
-| [CONSTR_04](challenge/REVIEW_CONTEXT_UPDATE.md#L179) | PASS | geometry.resolve • UTM area and 49/5001 m rejection tests |
-| [CONSTR_05](challenge/REVIEW_CONTEXT_UPDATE.md#L183) | PASS | geometry.resolve • polygon, named zones, ring and optional fields |
+| [CONSTR_01](../challenge/REVIEW_CONTEXT_UPDATE.md#L167) | PASS | geometry.geometry • site & polygon tests • pairs, WKT, GeoJSON Feature and polygon |
+| [CONSTR_02](../challenge/REVIEW_CONTEXT_UPDATE.md#L171) | PASS | geometry.angle • decimal, hemisphere and DMS resolve in latitude-first order |
+| [CONSTR_03](../challenge/REVIEW_CONTEXT_UPDATE.md#L175) | PASS | geometry.resolve • manifest and absent inputs tested |
+| [CONSTR_04](../challenge/REVIEW_CONTEXT_UPDATE.md#L179) | PASS | geometry.resolve • UTM area and 49/5001 m rejection tests |
+| [CONSTR_05](../challenge/REVIEW_CONTEXT_UPDATE.md#L183) | PASS | geometry.resolve • polygon, named zones, ring and optional fields |
 
 ### REQ_02 REST API endpoints and structured JSON result · PASS
 
 | Check | Result | Implementation and evidence |
 | --- | --- | --- |
-| [CONSTR_06](challenge/REVIEW_CONTEXT_UPDATE.md#L196) | PASS | main routes • TestClient and Docker requests |
-| [CONSTR_07](challenge/REVIEW_CONTEXT_UPDATE.md#L200) | PASS | contracts.validators • all saved answers validated |
-| [CONSTR_08](challenge/REVIEW_CONTEXT_UPDATE.md#L204) | PASS | main.ask • all five conditional fields validated even when empty |
-| [CONSTR_09](challenge/REVIEW_CONTEXT_UPDATE.md#L208) | PASS | main.indicators • before/after, uncertainty, unit, difference and counts |
-| [CONSTR_10](challenge/REVIEW_CONTEXT_UPDATE.md#L212) | PASS | main.body and prepare • malformed bodies, unknown ID, invalid zones and dates |
+| [CONSTR_06](../challenge/REVIEW_CONTEXT_UPDATE.md#L196) | PASS | main routes • TestClient and Docker requests |
+| [CONSTR_07](../challenge/REVIEW_CONTEXT_UPDATE.md#L200) | PASS | contracts.validators • all saved answers validated |
+| [CONSTR_08](../challenge/REVIEW_CONTEXT_UPDATE.md#L204) | PASS | main.ask • all five conditional fields validated even when empty |
+| [CONSTR_09](../challenge/REVIEW_CONTEXT_UPDATE.md#L208) | PASS | main.indicators • before/after, uncertainty, unit, difference and counts |
+| [CONSTR_10](../challenge/REVIEW_CONTEXT_UPDATE.md#L212) | PASS | main.body and prepare • malformed bodies, unknown ID, invalid zones and dates |
 
 ### REQ_03 Map web viewer · PASS
 
 | Check | Result | Implementation and evidence |
 | --- | --- | --- |
-| [CONSTR_11](challenge/REVIEW_CONTEXT_UPDATE.md#L225) | PASS | Workspace and MapView • area preview and unknown-site browser test |
-| [CONSTR_12](challenge/REVIEW_CONTEXT_UPDATE.md#L229) | PASS | Results.Comparison • actual chips and matching dates |
-| [CONSTR_13](challenge/REVIEW_CONTEXT_UPDATE.md#L233) | PASS | useAnalysis and Measures • guarded indicator GET, table and responsive layout |
-| [CONSTR_14](challenge/REVIEW_CONTEXT_UPDATE.md#L237) | PASS | useAnalysis and Results • guarded evidence GET and source details |
-| [CONSTR_15](challenge/REVIEW_CONTEXT_UPDATE.md#L241) | PASS | Workspace • live ask, review flag and caveats |
+| [CONSTR_11](../challenge/REVIEW_CONTEXT_UPDATE.md#L225) | PASS | Workspace and MapView • area preview and unknown-site browser test |
+| [CONSTR_12](../challenge/REVIEW_CONTEXT_UPDATE.md#L229) | PASS | Results.Comparison • actual chips and matching dates |
+| [CONSTR_13](../challenge/REVIEW_CONTEXT_UPDATE.md#L233) | PASS | useAnalysis and Measures • guarded indicator GET, table and responsive layout |
+| [CONSTR_14](../challenge/REVIEW_CONTEXT_UPDATE.md#L237) | PASS | useAnalysis and Results • guarded evidence GET and source details |
+| [CONSTR_15](../challenge/REVIEW_CONTEXT_UPDATE.md#L241) | PASS | Workspace • live ask, review flag and caveats |
 
 ### REQ_04 Public imagery discovery, quality filtering and comparable periods · PASS
 
 | Check | Result | Implementation and evidence |
 | --- | --- | --- |
-| [CONSTR_16](challenge/REVIEW_CONTEXT_UPDATE.md#L254) | PASS | provider.search • live Sentinel-2, Sentinel-1 RTC and Landsat C2 searches |
-| [CONSTR_17](challenge/REVIEW_CONTEXT_UPDATE.md#L258) | PASS | provider.quality and observations.mosaic • QA bits, SCL, gaps and 70% support |
-| [CONSTR_18](challenge/REVIEW_CONTEXT_UPDATE.md#L262) | PASS | observations.windows • matching month and unmatched-period rejection |
-| [CONSTR_19](challenge/REVIEW_CONTEXT_UPDATE.md#L266) | PASS | service.compare_rainfall • seven previous ERA5 days, live mismatches and leap day |
-| [CONSTR_20](challenge/REVIEW_CONTEXT_UPDATE.md#L270) | PASS | planning.comparison_periods • explicit periods, event years, relative time and date counts |
+| [CONSTR_16](../challenge/REVIEW_CONTEXT_UPDATE.md#L254) | PASS | provider.search • live Sentinel-2, Sentinel-1 RTC and Landsat C2 searches |
+| [CONSTR_17](../challenge/REVIEW_CONTEXT_UPDATE.md#L258) | PASS | provider.quality and observations.mosaic • QA bits, SCL, gaps and 70% support |
+| [CONSTR_18](../challenge/REVIEW_CONTEXT_UPDATE.md#L262) | PASS | observations.windows • matching month and unmatched-period rejection |
+| [CONSTR_19](../challenge/REVIEW_CONTEXT_UPDATE.md#L266) | PASS | service.compare_rainfall • seven previous ERA5 days, live mismatches and leap day |
+| [CONSTR_20](../challenge/REVIEW_CONTEXT_UPDATE.md#L270) | PASS | planning.comparison_periods • explicit periods, event years, relative time and date counts |
 
 ### REQ_05 Indicator methods and output units · PASS
 
 | Check | Result | Implementation and evidence |
 | --- | --- | --- |
-| [CONSTR_21](challenge/REVIEW_CONTEXT_UPDATE.md#L283) | PASS | analysis.classify • MNDWI and common-footprint hectare test |
-| [CONSTR_22](challenge/REVIEW_CONTEXT_UPDATE.md#L287) | PASS | observations.radar • RTC VV, terrain and JRC mask. Flood-event accuracy unverified |
-| [CONSTR_23](challenge/REVIEW_CONTEXT_UPDATE.md#L291) | PASS | analysis.classify • NDVI arithmetic and live vegetation |
-| [CONSTR_24](challenge/REVIEW_CONTEXT_UPDATE.md#L295) | PASS | analysis.layers and classify • NDBI, dNBR area and live optical proxies |
-| [CONSTR_25](challenge/REVIEW_CONTEXT_UPDATE.md#L299) | PASS | analysis.classify • NDTI and NDCI water-only tests and live results |
-| [CONSTR_26](challenge/REVIEW_CONTEXT_UPDATE.md#L303) | PASS | analysis and observations constants • thresholds in README and PDF |
+| [CONSTR_21](../challenge/REVIEW_CONTEXT_UPDATE.md#L283) | PASS | analysis.classify • MNDWI and common-footprint hectare test |
+| [CONSTR_22](../challenge/REVIEW_CONTEXT_UPDATE.md#L287) | PASS | observations.radar • RTC VV, terrain and JRC mask. Flood-event accuracy unverified |
+| [CONSTR_23](../challenge/REVIEW_CONTEXT_UPDATE.md#L291) | PASS | analysis.classify • NDVI arithmetic and live vegetation |
+| [CONSTR_24](../challenge/REVIEW_CONTEXT_UPDATE.md#L295) | PASS | analysis.layers and classify • NDBI, dNBR area and live optical proxies |
+| [CONSTR_25](../challenge/REVIEW_CONTEXT_UPDATE.md#L299) | PASS | analysis.classify • NDTI and NDCI water-only tests and live results |
+| [CONSTR_26](../challenge/REVIEW_CONTEXT_UPDATE.md#L303) | PASS | analysis and observations constants • thresholds in README and PDF |
 
 ### REQ_06 Change measurement, uncertainty and output artifacts · PASS
 
 | Check | Result | Implementation and evidence |
 | --- | --- | --- |
-| [CONSTR_27](challenge/REVIEW_CONTEXT_UPDATE.md#L316) | PASS | analysis.measure • zero baseline, percentages, date support and differences |
-| [CONSTR_28](challenge/REVIEW_CONTEXT_UPDATE.md#L320) | PASS | analysis.measure • IQR, threshold shifts and edge tests. No calibrated intervals |
-| [CONSTR_29](challenge/REVIEW_CONTEXT_UPDATE.md#L324) | PASS | artifacts.write • COG layout, projected CRS, nodata and pixel sums reopened |
-| [CONSTR_30](challenge/REVIEW_CONTEXT_UPDATE.md#L328) | PASS | artifacts.write • signed polygon areas and PNG alpha checked against COG |
-| [CONSTR_31](challenge/REVIEW_CONTEXT_UPDATE.md#L332) | PASS | scripts/benchmark.py • generated JSONL, COG, PNG and GeoJSON |
+| [CONSTR_27](../challenge/REVIEW_CONTEXT_UPDATE.md#L316) | PASS | analysis.measure • zero baseline, percentages, date support and differences |
+| [CONSTR_28](../challenge/REVIEW_CONTEXT_UPDATE.md#L320) | PASS | analysis.measure • IQR, threshold shifts and edge tests. No calibrated intervals |
+| [CONSTR_29](../challenge/REVIEW_CONTEXT_UPDATE.md#L324) | PASS | artifacts.write • COG layout, projected CRS, nodata and pixel sums reopened |
+| [CONSTR_30](../challenge/REVIEW_CONTEXT_UPDATE.md#L328) | PASS | artifacts.write • signed polygon areas and PNG alpha checked against COG |
+| [CONSTR_31](../challenge/REVIEW_CONTEXT_UPDATE.md#L332) | PASS | scripts/benchmark.py • generated JSONL, COG, PNG and GeoJSON |
 
 ### REQ_07 Presence classification, removal status and timing · PASS
 
 | Check | Result | Implementation and evidence |
 | --- | --- | --- |
-| [CONSTR_32](challenge/REVIEW_CONTEXT_UPDATE.md#L345) | PASS | review and contracts • canonical Present, Absent and Uncertain |
-| [CONSTR_33](challenge/REVIEW_CONTEXT_UPDATE.md#L349) | PASS | review.lookup and resolve_barrier • stable states, transitions, no-data and a documented removal |
-| [CONSTR_34](challenge/REVIEW_CONTEXT_UPDATE.md#L353) | PASS | review.lookup, river.transition and tests/test_validation.py. Two sources per event, last old and first new state. Publication dates and work years kept distinct. |
-| [CONSTR_35](challenge/REVIEW_CONTEXT_UPDATE.md#L357) | PASS | river.inventory, review.resolve_barrier. Sandre ROE8509 and two Vezins records. Map history is optional and was tested with controlled states only. |
-| [CONSTR_36](challenge/REVIEW_CONTEXT_UPDATE.md#L361) | PASS | review.lookup and service • conflict, small target and insufficient support tests |
+| [CONSTR_32](../challenge/REVIEW_CONTEXT_UPDATE.md#L345) | PASS | review and contracts • canonical Present, Absent and Uncertain |
+| [CONSTR_33](../challenge/REVIEW_CONTEXT_UPDATE.md#L349) | PASS | review.lookup and resolve_barrier • stable states, transitions, no-data and a documented removal |
+| [CONSTR_34](../challenge/REVIEW_CONTEXT_UPDATE.md#L353) | PASS | review.lookup, river.transition and tests/test_validation.py. Two sources per event, last old and first new state. Publication dates and work years kept distinct. |
+| [CONSTR_35](../challenge/REVIEW_CONTEXT_UPDATE.md#L357) | PASS | river.inventory, review.resolve_barrier. Sandre ROE8509 and two Vezins records. Map history is optional and was tested with controlled states only. |
+| [CONSTR_36](../challenge/REVIEW_CONTEXT_UPDATE.md#L361) | PASS | review.lookup and service • conflict, small target and insufficient support tests |
 
 ### REQ_08 Connected river reaches and before/after hydrological comparison · PARTIAL
 
 | Check | Result | Implementation and evidence |
 | --- | --- | --- |
-| [CONSTR_37](challenge/REVIEW_CONTEXT_UPDATE.md#L374) | PASS | river.waterways and dam_candidates. Live French, British and German coordinates. Inventory years alone cannot establish status. |
-| [CONSTR_38](challenge/REVIEW_CONTEXT_UPDATE.md#L378) | PASS | river.trace. Live Vezins directed geometry and Chrome map. Short-way, junction, flat and missing DEM tests. |
-| [CONSTR_39](challenge/REVIEW_CONTEXT_UPDATE.md#L382) | PASS | river.zonal. Vezins upstream and downstream hectares and area-derived widths. No gauge inference. |
-| [CONSTR_40](challenge/REVIEW_CONTEXT_UPDATE.md#L386) | PARTIAL | river.zonal and tests/test_review.py. Real Sentinel-1 site comparison. Vezins downstream support and both endpoint paths unresolved. Positive and broken paths tested on arrays. |
-| [CONSTR_41](challenge/REVIEW_CONTEXT_UPDATE.md#L390) | PASS | planning.comparison_periods and review.lookup. Coordinates with since 2019 and since 2020 recovered the two reviewed events. |
-| [CONSTR_42](challenge/REVIEW_CONTEXT_UPDATE.md#L394) | PASS | review.river_decision • absent reach data or unmatched rain forces uncertainty |
+| [CONSTR_37](../challenge/REVIEW_CONTEXT_UPDATE.md#L374) | PASS | river.waterways and dam_candidates. Live French, British and German coordinates. Inventory years alone cannot establish status. |
+| [CONSTR_38](../challenge/REVIEW_CONTEXT_UPDATE.md#L378) | PASS | river.trace. Live Vezins directed geometry and Chrome map. Short-way, junction, flat and missing DEM tests. |
+| [CONSTR_39](../challenge/REVIEW_CONTEXT_UPDATE.md#L382) | PASS | river.zonal. Vezins upstream and downstream hectares and area-derived widths. No gauge inference. |
+| [CONSTR_40](../challenge/REVIEW_CONTEXT_UPDATE.md#L386) | PARTIAL | river.zonal and tests/test_review.py. Real Sentinel-1 site comparison. Vezins downstream support and both endpoint paths unresolved. Positive and broken paths tested on arrays. |
+| [CONSTR_41](../challenge/REVIEW_CONTEXT_UPDATE.md#L390) | PASS | planning.comparison_periods and review.lookup. Coordinates with since 2019 and since 2020 recovered the two reviewed events. |
+| [CONSTR_42](../challenge/REVIEW_CONTEXT_UPDATE.md#L394) | PASS | review.river_decision • absent reach data or unmatched rain forces uncertainty |
 
 ### REQ_09 Question mapping, language-model boundary and causation · PARTIAL
 
 | Check | Result | Implementation and evidence |
 | --- | --- | --- |
-| [CONSTR_43](challenge/REVIEW_CONTEXT_UPDATE.md#L407) | PASS | planning.plan • rule-based intent, unsupported requests and damage/dam regression |
-| [CONSTR_44](challenge/REVIEW_CONTEXT_UPDATE.md#L411) | PASS | answers.describe • deterministic formatting from computed fields, no LLM |
-| [CONSTR_45](challenge/REVIEW_CONTEXT_UPDATE.md#L415) | PASS | service.prepare_result • causal questions get an explicit limitation |
-| [CONSTR_46](challenge/REVIEW_CONTEXT_UPDATE.md#L419) | PASS | service.prepare_result • pre-sensor, future and subpixel cases |
-| [CONSTR_47](challenge/REVIEW_CONTEXT_UPDATE.md#L423) | PARTIAL | planning and answers. Localized values and dates tested in Spanish, French and German. Some river text and caveats remain English. |
+| [CONSTR_43](../challenge/REVIEW_CONTEXT_UPDATE.md#L407) | PASS | planning.plan • rule-based intent, unsupported requests and damage/dam regression |
+| [CONSTR_44](../challenge/REVIEW_CONTEXT_UPDATE.md#L411) | PASS | answers.describe • deterministic formatting from computed fields, no LLM |
+| [CONSTR_45](../challenge/REVIEW_CONTEXT_UPDATE.md#L415) | PASS | service.prepare_result • causal questions get an explicit limitation |
+| [CONSTR_46](../challenge/REVIEW_CONTEXT_UPDATE.md#L419) | PASS | service.prepare_result • pre-sensor, future and subpixel cases |
+| [CONSTR_47](../challenge/REVIEW_CONTEXT_UPDATE.md#L423) | PARTIAL | planning and answers. Localized values and dates tested in Spanish, French and German. Some river text and caveats remain English. |
 
 ### REQ_10 needs_review, confidence and insufficient-evidence behaviour · PASS
 
 | Check | Result | Implementation and evidence |
 | --- | --- | --- |
-| [CONSTR_48](challenge/REVIEW_CONTEXT_UPDATE.md#L436) | PASS | service.assess and review • seven review triggers covered by rules and failure tests |
-| [CONSTR_49](challenge/REVIEW_CONTEXT_UPDATE.md#L440) | PASS | service.assess. Observed low and medium bands. Review gates and threshold logic verified. No external calibration. |
-| [CONSTR_50](challenge/REVIEW_CONTEXT_UPDATE.md#L444) | PASS | review and service • conflicts, dates and missing sources exposed |
-| [CONSTR_51](challenge/REVIEW_CONTEXT_UPDATE.md#L448) | PASS | tests/test_review.py • empty evidence and measurements on unsupported observations |
-| [CONSTR_52](challenge/REVIEW_CONTEXT_UPDATE.md#L452) | PASS | observations and service • offline, missing DEM and explicit Landsat fallback |
+| [CONSTR_48](../challenge/REVIEW_CONTEXT_UPDATE.md#L436) | PASS | service.assess and review • seven review triggers covered by rules and failure tests |
+| [CONSTR_49](../challenge/REVIEW_CONTEXT_UPDATE.md#L440) | PASS | service.assess. Observed low and medium bands. Review gates and threshold logic verified. No external calibration. |
+| [CONSTR_50](../challenge/REVIEW_CONTEXT_UPDATE.md#L444) | PASS | review and service • conflicts, dates and missing sources exposed |
+| [CONSTR_51](../challenge/REVIEW_CONTEXT_UPDATE.md#L448) | PASS | tests/test_review.py • empty evidence and measurements on unsupported observations |
+| [CONSTR_52](../challenge/REVIEW_CONTEXT_UPDATE.md#L452) | PASS | observations and service • offline, missing DEM and explicit Landsat fallback |
 
 ### REQ_11 Evidence traceability · PASS
 
 | Check | Result | Implementation and evidence |
 | --- | --- | --- |
-| [CONSTR_53](challenge/REVIEW_CONTEXT_UPDATE.md#L465) | PASS | contracts.validators • nine evidence fields and rejected unknown fields |
-| [CONSTR_54](challenge/REVIEW_CONTEXT_UPDATE.md#L469) | PASS | service.compare_rainfall, benchmark.check_links. Nested evidence references checked for six additional sites and the saved batch. ERA5 references the exact request. |
-| [CONSTR_55](challenge/REVIEW_CONTEXT_UPDATE.md#L473) | PASS | provider.scene and river.record • source IDs, catalogue times and map edit dates |
-| [CONSTR_56](challenge/REVIEW_CONTEXT_UPDATE.md#L477) | PASS | main.evidence • latest site and mismatched question ID tests |
-| [CONSTR_57](challenge/REVIEW_CONTEXT_UPDATE.md#L481) | PASS | benchmark.verify_outputs • deduplicated evidence matches answers |
+| [CONSTR_53](../challenge/REVIEW_CONTEXT_UPDATE.md#L465) | PASS | contracts.validators • nine evidence fields and rejected unknown fields |
+| [CONSTR_54](../challenge/REVIEW_CONTEXT_UPDATE.md#L469) | PASS | service.compare_rainfall, benchmark.check_links. Nested evidence references checked for six additional sites and the saved batch. ERA5 references the exact request. |
+| [CONSTR_55](../challenge/REVIEW_CONTEXT_UPDATE.md#L473) | PASS | provider.scene and river.record • source IDs, catalogue times and map edit dates |
+| [CONSTR_56](../challenge/REVIEW_CONTEXT_UPDATE.md#L477) | PASS | main.evidence • latest site and mismatched question ID tests |
+| [CONSTR_57](../challenge/REVIEW_CONTEXT_UPDATE.md#L481) | PASS | benchmark.verify_outputs • deduplicated evidence matches answers |
 
 ### REQ_12 Generalisation to unseen sites and periods · PASS
 
 | Check | Result | Implementation and evidence |
 | --- | --- | --- |
-| [CONSTR_58](challenge/REVIEW_CONTEXT_UPDATE.md#L494) | PASS | main.run • saved reports isolated, offline example returns no measurement |
-| [CONSTR_59](challenge/REVIEW_CONTEXT_UPDATE.md#L498) | PASS | service and provider • one analytical pipeline, no benchmark-coordinate branches |
-| [CONSTR_60](challenge/REVIEW_CONTEXT_UPDATE.md#L502) | PASS | planning • input and current-date windows, no fixed benchmark periods |
-| [CONSTR_61](challenge/REVIEW_CONTEXT_UPDATE.md#L506) | PASS | geometry.resolve • same service for both input paths |
-| [CONSTR_62](challenge/REVIEW_CONTEXT_UPDATE.md#L510) | PASS | main.run and storage. Concurrent identical requests computed once, distinct IDs retained. TTL boundary, method key, periods, radius override and Docker hits tested. |
+| [CONSTR_58](../challenge/REVIEW_CONTEXT_UPDATE.md#L494) | PASS | main.run • saved reports isolated, offline example returns no measurement |
+| [CONSTR_59](../challenge/REVIEW_CONTEXT_UPDATE.md#L498) | PASS | service and provider • one analytical pipeline, no benchmark-coordinate branches |
+| [CONSTR_60](../challenge/REVIEW_CONTEXT_UPDATE.md#L502) | PASS | planning • input and current-date windows, no fixed benchmark periods |
+| [CONSTR_61](../challenge/REVIEW_CONTEXT_UPDATE.md#L506) | PASS | geometry.resolve • same service for both input paths |
+| [CONSTR_62](../challenge/REVIEW_CONTEXT_UPDATE.md#L510) | PASS | main.run and storage. Concurrent identical requests computed once, distinct IDs retained. TTL boundary, method key, periods, radius override and Docker hits tested. |
 
 ### REQ_13 Deployment, security, tests, documentation and deliverables · PARTIAL
 
 | Check | Result | Implementation and evidence |
 | --- | --- | --- |
-| [CONSTR_63](challenge/REVIEW_CONTEXT_UPDATE.md#L523) | PASS | Dockerfile and compose.yaml • non-root health, CPU and memory inspected |
-| [CONSTR_64](challenge/REVIEW_CONTEXT_UPDATE.md#L527) | PASS | provider • temporary signing in memory, fixed hosts and credential checks |
-| [CONSTR_65](challenge/REVIEW_CONTEXT_UPDATE.md#L531) | PASS | tests • independent arithmetic, schema failure and unknown site cases |
-| [CONSTR_66](challenge/REVIEW_CONTEXT_UPDATE.md#L535) | PARTIAL | README, docs/DATA_AND_LICENSES.md and docs/LIBRARIES.md. Pinned libraries inventoried. Third-party mirror terms and bundled licences require further verification. |
-| [CONSTR_67](challenge/REVIEW_CONTEXT_UPDATE.md#L539) | PASS | scripts/method.py • three pages with methods, sources and limitations |
-| [CONSTR_68](challenge/REVIEW_CONTEXT_UPDATE.md#L543) | PASS | All three question IDs in outputs/answers.jsonl, distinct from the sample. Local recording link and runtime verified. Hosting is assessed separately. |
+| [CONSTR_63](../challenge/REVIEW_CONTEXT_UPDATE.md#L523) | PASS | Dockerfile and compose.yaml • non-root health, CPU and memory inspected |
+| [CONSTR_64](../challenge/REVIEW_CONTEXT_UPDATE.md#L527) | PASS | provider • temporary signing in memory, fixed hosts and credential checks |
+| [CONSTR_65](../challenge/REVIEW_CONTEXT_UPDATE.md#L531) | PASS | tests • independent arithmetic, schema failure and unknown site cases |
+| [CONSTR_66](../challenge/REVIEW_CONTEXT_UPDATE.md#L535) | PARTIAL | README, docs/DATA_AND_LICENSES.md and docs/LIBRARIES.md. Pinned libraries inventoried. Third-party mirror terms and bundled licences require further verification. |
+| [CONSTR_67](../challenge/REVIEW_CONTEXT_UPDATE.md#L539) | PASS | scripts/method.py • three pages with methods, sources and limitations |
+| [CONSTR_68](../challenge/REVIEW_CONTEXT_UPDATE.md#L543) | PASS | All three question IDs in outputs/answers.jsonl, distinct from the sample. Local recording link and runtime verified. Hosting is assessed separately. |

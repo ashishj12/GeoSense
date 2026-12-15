@@ -41,7 +41,17 @@ def verify_layers(directory, measurement):
             or raster.nodata != -9999
         ):
             raise ValueError("Invalid COG")
+        metadata = json.loads(files["metadata"])
+        if (
+            metadata["crs"] != raster.crs.to_epsg()
+            or metadata["shape"] != [raster.height, raster.width]
+            or not np.allclose(metadata["extent"], raster.bounds, rtol=0, atol=1e-6)
+            or not np.allclose(metadata["affine"], tuple(raster.transform), rtol=0, atol=1e-6)
+        ):
+            raise ValueError("Raster grid differs from metadata")
         values = raster.read(1, masked=True)
+        if measurement.get("common_pixels", values.count()) != values.count():
+            raise ValueError("Common pixel count mismatch")
         pixel_ha = abs(raster.transform.determinant) / 10000
         expected = (
             values.sum(dtype=np.float64) * pixel_ha
@@ -60,11 +70,21 @@ def verify_layers(directory, measurement):
                     )
                 ):
                     raise ValueError("Chip has different coverage")
-    metadata = json.loads(files["metadata"])
-    if (
-        metadata["sha256_files"]
-        != {key: name for key, name in paths.items() if key != "metadata"}
-        or metadata["measurement"]["evidence_ids"] != measurement["evidence_ids"]
+    if metadata["sha256_files"] != {
+        key: name for key, name in paths.items() if key != "metadata"
+    } or any(
+        metadata["measurement"][key] != measurement[key]
+        for key in (
+            "dates",
+            "scene_count",
+            "evidence_ids",
+            "unit",
+            "before",
+            "after",
+            "difference",
+            "uncertainty",
+            "coverage",
+        )
     ):
         raise ValueError("Sidecar mismatch")
     polygons = json.loads(files["polygons"])

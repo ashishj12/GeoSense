@@ -72,7 +72,7 @@ def checksum(data):
 
 
 def package():
-    if git("status", "--porcelain", "--untracked-files=no").strip():
+    if git("status", "--porcelain", "--untracked-files=normal").strip():
         raise ValueError("Commit source changes before packaging")
     revision = git("rev-parse", "--short", "HEAD").decode().strip()
     target = Path.cwd().parent / ("GeoSense-" + revision + ".zip")
@@ -104,11 +104,6 @@ def package():
                 raw,
             ):
                 raise ValueError("Potential credential in " + name)
-            # Topcoder expects the demo and method note alongside compose.yaml.
-            name = name.removeprefix("submission/")
-            checked(name)
-            if name == "README.md":
-                raw = raw.replace(b"](submission/", b"](")
             archive.writestr(name, raw)
             manifest.append(checksum(raw) + "  " + name)
         archive.writestr("SUBMISSION.sha256", "\n".join(manifest) + "\n")

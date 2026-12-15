@@ -34,12 +34,12 @@ def period(interval):
 
 
 INDICATOR_PATTERNS = {
-    "water": r"water|lake|reservoir|mndwi|agua|\beau\b|wasser|lagos?|lacs?",
-    "vegetation": "veget|végét|ndvi|forest|green|bosque|forêt|wald",
-    "built": r"built|ndbi|bare|urban|bebau",
-    "burn": "burn|fire|nbr|incendi|brand",
-    "turbidity": "turbi|ndti|trübung",
-    "chlorophyll": "chlor|ndci|clorofil",
+    "water": r"\b(?:water|waterbodies|waterbody|lakes?|reservoirs?|mndwi|ponds?|shoreline|agua|eau|wasser|lagos?|lacs?)\b",
+    "vegetation": "veget|végét|ndvi|forest|green|canopy|cropland|woodland|bosque|forêt|wald",
+    "built": r"built|ndbi|bare|urban|bebau|construction|exposed soil|impervious",
+    "burn": r"\b(?:burn\w*|(?:wild)?fires?|d?nbr|incendi\w*|brand\w*)\b",
+    "turbidity": "turbi|ndti|trübung|muddiness|murky",
+    "chlorophyll": "chlorophyll|chlorophylle|ndci|clorofil|algal",
     "flood": "flood|inund|inond|hochwasser|überschwemm",
 }
 
@@ -49,41 +49,48 @@ def plan(request: dict, site: dict, today: date | None = None) -> AnalysisPlan:
     text = request["question"].lower()
     river = bool(
         re.search(
-            r"\b(?:barriers?|weirs?|dams?|upstream|downstream|presas?|azudes?|barrages?|seuils?|wehr|wehre|staudamm|aguas arriba|aguas abajo|amont|aval|flussaufwärts|flussabwärts|river removal|connected reach(?:es)?)\b",
+            r"\b(?:barriers?|weirs?|dams?|upstream|downstream|presas?|azud(?:es)?|barrages?|river connectivity|channel connectivity|fish passage|sluices?|seuils?|wehr|wehre|staudamm|aguas arriba|aguas abajo|amont|aval|flussaufwärts|flussabwärts|river removal|connected reach(?:es)?)\b",
             text,
         )
     )
-    targets = request.get("indicators") or [text]
-    if request.get("indicators"):
-        require(
-            all(
-                any(
+    # Quality, depth and temperature questions do not request surface area.
+    targets = request.get("indicators") or [
+        re.sub(
+            r"\bwater (?=quality|temperature|depth|purity|volume|level|pollution|ph\b|turbidity|chlorophyll|salinity)",
+            "",
+            text,
+        )
+    ]
+    if "indicators" in request:
+        require(bool(request["indicators"]), "Specify at least one indicator")
+        for item in targets:
+            require(
+                item.lower() in INDICATOR_PATTERNS
+                or any(
                     re.fullmatch(pattern, item.lower())
                     for pattern in INDICATOR_PATTERNS.values()
-                )
-                or item.lower() in INDICATOR_PATTERNS
-                for item in targets
-            ),
-            "Unsupported indicator",
-        )
+                ),
+                "Unsupported indicator",
+            )
     indicators = [
-        indicator
-        for indicator, pattern in INDICATOR_PATTERNS.items()
+        name
+        for name, pattern in INDICATOR_PATTERNS.items()
         if any(re.search(pattern, target.lower()) for target in targets)
     ]
     if not indicators and re.search(r"no (?:meaningful )?change|what (?:has )?changed", text):
         indicators = ["water", "vegetation", "built"]
     if river:
         indicators = list(dict.fromkeys(indicators + ["water", "flood"]))
-    structure = bool(
-        re.search(
-            r"\b(?:structures?|buildings?|bridges?|puentes?|ponts?|brücke|still present|disappeared|appeared)\b",
-            text,
-        )
+    structure = re.search(
+        r"\b(?:structures?|buildings?|bridges?|towers?|wind turbines?|piers?|puentes?|ponts?|brücke)\b",
+        text,
+    )
+    generic_presence = not indicators and re.search(
+        r"\b(?:still present|disappeared|appeared)\b", text
     )
     if river:
         kind = "river_barrier_removal"
-    elif structure:
+    elif structure or generic_presence:
         kind = "presence"
     elif indicators:
         kind = "change"
@@ -112,7 +119,7 @@ def comparison_periods(request: dict, site: dict, text: str, today: date) -> dic
     dates = re.findall(r"\b\d{4}-\d\d-\d\d\b", text)
     event = request.get("event_date") or (dates[0] if len(dates) == 1 else None)
     relative = re.search(
-        r"(?:last|ultimos|\u00faltimos|derniers|letzten) (\d+) (?:years|a\u00f1os|ans|jahre[n]?)",
+        r"(?:last|past|previous|ultimos|últimos|derniers|letzten) (\d+) (?:years|años|ans|jahre[n]?)",
         text,
     )
     start = last - int(relative[1]) if relative else last - 1
@@ -120,7 +127,17 @@ def comparison_periods(request: dict, site: dict, text: str, today: date) -> dic
     if len(years) >= 2:
         start, end = years[0], years[-1]
     elif years:
-        start = years[0] if "after" in text else years[0] - 1
+        year = years[0]
+        if re.search(r"\bbefore and after\b|\bprior to and following\b", text):
+            start, end = year - 1, year + 1
+        elif re.search(r"\b(?:before|prior to|antes de|avant|vor)\b", text):
+            start, end = year - 2, year - 1
+        elif re.search(r"\b(?:after|following|apres|après|nach)\b", text):
+            start = year
+        else:
+            start = year - 1
+    if not years and not relative and re.search(r"\b(?:last year|previous year)\b", text):
+        start, end = last - 1, last
     if len(dates) == 4:
         start, end = dates[:2], dates[2:]
     elif len(dates) == 2:

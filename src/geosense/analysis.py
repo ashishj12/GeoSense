@@ -17,11 +17,12 @@ RADAR_SHIFT_DB = 2
 
 
 def nd(a, b):
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
     return np.divide(
         a - b,
         a + b,
         out=np.full_like(a, np.nan, dtype=float),
-        where=np.abs(a + b) > MIN_DENOMINATOR,
+        where=(a >= 0) & (b >= 0) & np.isfinite(a) & np.isfinite(b) & (a + b > MIN_DENOMINATOR),
     )
 
 
@@ -122,7 +123,13 @@ def measure(indicator, pair, grid, mask=None):
     for side, rows in enumerate(pair):
         samples = []
         for bands, _ in rows:
-            layer = layers(base, bands, 0)[1] if side else layers(bands, follow, 0)[0]
+            if side:
+                layer = layers(base, bands, 0)[1]
+            elif indicator == "burn":
+                # Vary the pre-fire NBR against the fixed later composite.
+                layer = layers(bands, follow, 0)[1]
+            else:
+                layer = layers(bands, follow, 0)[0]
             pixels = layer[valid]
             if np.isfinite(pixels).mean() >= COVER:
                 samples.append(
@@ -169,6 +176,9 @@ def measure(indicator, pair, grid, mask=None):
         "method": "max of IQR sum, sensitivity and spatial variation",
         "scene_count": counts,
         "coverage": float(valid.sum() / mask.sum()),
+        "common_pixels": int(valid.sum()),
+        "pixel_area_ha": grid.ha,
+        "support_ha": float(valid.sum() * grid.ha),
         "status": "within sensitivity"
         if abs(difference) <= error
         else "increase"

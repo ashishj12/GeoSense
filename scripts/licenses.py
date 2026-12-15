@@ -40,4 +40,4 @@ with Path("docs/LIBRARIES.md").open("w", encoding="utf8") as f:
     for (kind, lic), names in entries.items():
         if not lic:
             raise ValueError(names)
-        print("##", kind, "/", lic, "\n\n" + ", ".join(names) + "\n", file=f)
+        print(f"## {kind} / {lic}\n\n" + ", ".join(sorted(names)) + "\n", file=f)

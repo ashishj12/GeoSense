@@ -6,7 +6,7 @@ import networkx as nx
 import numpy as np
 from scipy.ndimage import label
 from shapely.geometry import LineString, Point, mapping
-from shapely.ops import substring
+from shapely.ops import linemerge, substring, unary_union
 
 from .analysis import measure
 from .contracts import validators
@@ -57,6 +57,13 @@ def transition(records, resolved=True):
 
 def trace(lines, point, height, limit):
     """Split the nearest unambiguous edge and walk the directed channel both ways."""
+    # Split at real intersections and join degree-two seams before measuring
+    # relief. A long channel may be mapped as many short, nearly flat ways.
+    network = unary_union(lines)
+    if network.is_empty:
+        raise Missing("No mapped channel inside the analysis area")
+    merged = network if network.geom_type == "LineString" else linemerge(network)
+    lines = list(getattr(merged, "geoms", [merged]))
     graph = nx.DiGraph()
     unresolved = []
     for line in lines:
@@ -303,7 +310,18 @@ def context(provider, site, result, notes, references):
             raise Missing("Conflicting map and inventory locations")
         if not anchor:
             target = g.centroid
-        references.append(record(element, "barrier candidate"))
+        mapped = record(element, "barrier candidate")
+        references.append(mapped)
+        result["removal_window"]["mapped_candidate"] = {
+            "type": element["type"],
+            "tags": {
+                key: val
+                for key, val in element["tags"].items()
+                if key in ("waterway", "removed:waterway", "demolished:waterway")
+            },
+            "distance_m": g.distance(center),
+            "evidence_ids": [mapped["evidence_id"]],
+        }
         if g.length < 40:
             notes.append("Barrier size unknown or below two optical pixels.")
         try:
@@ -362,13 +380,14 @@ def context(provider, site, result, notes, references):
             if g.geom_type == "LineString" and g.length > 0
         )
     reaches = trace(pieces, target, height, min(radius, 1500))
+    corridors = reach_corridors(reaches, grid.area)
+    snap = Point(reaches["upstream"].coords[0])
     result["connected_reaches"] = dict(
         direction="OSM topology and DEM endpoint drop",
+        snap_distance_m=target.distance(snap),
+        reach_lengths_m={name: line.length for name, line in reaches.items()},
         zones={
-            name: mapping(
-                project(line.buffer(60, cap_style="flat").intersection(grid.area), crs, 4326)
-            )
-            for name, line in reaches.items()
+            name: mapping(project(corridors[name], crs, 4326)) for name, line in reaches.items()
         },
         evidence_ids=[e["evidence_id"] for e in references],
         **{k: mapping(project(v, crs, 4326)) for k, v in reaches.items()},
@@ -376,9 +395,19 @@ def context(provider, site, result, notes, references):
     return reaches
 
 
+def reach_corridors(reaches, area):
+    """Keep the returned polygons and the pixel support consistent at bends."""
+    zones = {
+        name: line.buffer(60, cap_style="flat").intersection(area)
+        for name, line in reaches.items()
+    }
+    overlap = zones["upstream"].intersection(zones["downstream"])
+    return {name: zone.difference(overlap) for name, zone in zones.items()}
+
+
 def zonal(result, reaches, indicator, grid, pair):
     zones = {
-        name: grid.inside(line.buffer(60, cap_style="flat")) for name, line in reaches.items()
+        name: grid.inside(zone) for name, zone in reach_corridors(reaches, grid.area).items()
     }
     # At bends a pixel can lie in both buffers. Never count it on both sides.
     overlap = zones["upstream"] & zones["downstream"]
@@ -430,8 +459,12 @@ def zonal(result, reaches, indicator, grid, pair):
             # A dry endpoint is not an observation of a connection.
             if not all(ends):
                 return None
-            if ends[0] & ends[1]:
+            snap = Point(reaches["upstream"].coords[0])
+            middle = set(labels[grid.inside(snap.buffer(45))]) - {0}
+            if ends[0] & ends[1] & middle:
                 return True
+            if ends[0] & ends[1]:
+                return None  # A bypass does not establish continuity at the barrier.
             return False if np.isfinite(water[corridor & grid.mask]).all() else None
 
         result["upstream_downstream_measurements"]["water_path"] = {

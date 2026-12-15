@@ -3,6 +3,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlencode
 
 from shapely.geometry import shape
 
@@ -13,7 +14,8 @@ from .artifacts import write
 from .geometry import project
 from .observations import InsufficientScenes, observations
 from .planning import AnalysisPlan
-from .provider import LS, S1, S2, SOURCE_ERRORS, Missing, Provider
+from .provider import LS, RAIN, S1, S2, SOURCE_ERRORS, Missing, Provider
+from .provider import evidence as make_evidence
 
 
 def reason(exc):
@@ -84,11 +86,19 @@ def prepare_result(site, plan, question, evidence):
         notes.append(
             "Unsupported analysis. Ask about water, vegetation, flooding, fire, built area or a river barrier."
         )
+    if re.search(
+        r"\b(?:flood risk|forecast|predict|discharge|water level|water depth)\b",
+        question,
+        re.IGNORECASE,
+    ):
+        notes.append(
+            "Satellite area or width cannot establish discharge, depth or future risk."
+        )
     if undersized:
         notes.append("Object smaller than the optical analysis grid.")
     if is_river or re.search("caus|due to|impact|effect", question, re.IGNORECASE):
         notes.append("Temporal association cannot establish causation.")
-    if language.split("-")[0] not in ("en", "es"):
+    if language.split("-")[0] not in ("en", "es", "fr", "de"):
         notes.append("Language unavailable. English fallback.")
     now = str(datetime.now(UTC).date())
     invalid_periods = (
@@ -100,12 +110,15 @@ def prepare_result(site, plan, question, evidence):
         notes.append("Baseline predates supported optical sensors.")
         invalid_periods = True
 
+    if invalid_periods and is_river:
+        window.clear()
+        window.update(earliest=None, latest=None, reason="Invalid comparison periods")
     if invalid_periods and kind == "presence":
         values["presence"].update(status="Uncertain", event="unresolved")
     return result, state, window, not invalid_periods and not undersized
 
 
-def compare_rainfall(provider, result):
+def compare_rainfall(provider, result, evidence):
     """Use the middle observation date of each period for antecedent rain."""
     values, notes = result["values"], result["caveats"]
     comparable = True
@@ -115,6 +128,19 @@ def compare_rainfall(provider, result):
         row = values[indicator]
         try:
             rain = [provider.rainfall(days[len(days) // 2]) for days in row["dates"]]
+            for summary in rain:
+                ref = make_evidence(
+                    "Open-Meteo",
+                    "ERA5",
+                    RAIN + "?" + urlencode(summary["request"]),
+                    summary["dates"][-1],
+                    ["precipitation_sum"],
+                    "antecedent rainfall, last day of seven",
+                    "CC BY 4.0",
+                    "Open-Meteo / Copernicus Climate Change Service",
+                )
+                evidence.append(ref)
+                summary["evidence_ids"] = [ref["evidence_id"]]
             baseline_mm, follow_up_mm = [item["mm"] for item in rain]
             match = abs(baseline_mm - follow_up_mm) <= max(
                 5, 0.25 * max(baseline_mm, follow_up_mm)
@@ -144,11 +170,14 @@ def assess(result, plan, state, window, evidence, comparable):
         notes.append("Fewer than three usable dates in a period.")
     if not rows and indicators:
         notes.append("Insufficient comparable observations.")
+    limited_support = any(row.get("common_pixels", 9) < 9 for row in rows + zones)
+    if limited_support:
+        notes.append("Fewer than nine common pixels support at least one measurement.")
     if any(row["coverage"] < 0.01 for row in rows):
         notes.append("Less than 1% of the study area supports this comparison.")
     if is_river:
         result["barrier_status"] = review.river_decision(
-            state, window, result, comparable, sparse
+            state, window, result, comparable, sparse or limited_support
         )
         if result["barrier_status"] == "Uncertain":
             notes.append(
@@ -157,6 +186,7 @@ def assess(result, plan, state, window, evidence, comparable):
     low = (
         not rows
         or sparse
+        or limited_support
         or not comparable
         or (is_river and result["barrier_status"] == "Uncertain")
         or kind == "presence"
@@ -299,7 +329,7 @@ def analyse(site: dict, plan: AnalysisPlan, question: str, root: Path) -> dict:
             result["caveats"].append("Reach comparisons incomplete for water or flood.")
         if any(zones.get("water_path", {}).get(side) is None for side in ("before", "after")):
             result["caveats"].append("Water path incomplete at channel endpoints.")
-    comparable = compare_rainfall(provider, result)
+    comparable = compare_rainfall(provider, result, evidence)
     assess(result, plan, state, window, evidence, comparable)
     result["answer"] = describe(result, plan.language)
     return result

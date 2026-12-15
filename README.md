@@ -67,7 +67,23 @@ flowchart LR
 
 The [method note](method-note.pdf) gives quality masks, thresholds and failure cases. Sensitivity uses scene spread, threshold shifts and spatial variability. Confidence bands are heuristic. Missing observations, sparse dates or incompatible hydrology trigger review.
 
-[River analysis](src/geosense/river.py) queries mapped European waterways and Sandre records and Global Dam Watch points, directs channels using DEM elevation, stops at ambiguous junctions and compares 60 m corridors on each side. Wetted width is a proxy. A water path requires connected pixels. Neither inventory edits nor changing water area establish physical removal. The [reviewed inventory](data/reviewed_observations.geojson) links an existing weir in a permit application to a later completion notice. For a reproducible example, ask "Was a weir removed between 2018 and 2023?" at 52.844759, -1.617360. Read values.physical_barrier separately from barrier_status. The first reports the documented event. The second also requires comparable water and radar observations, timing, directed reaches and water-path support. The documentary dates bound the event without identifying a work day. A map deletion alone proves nothing. Neither supplied river question established a removal date or causal effect.
+### Reading a result
+
+Both periods use the same finite pixels. The service reports their count, hectares and fraction of the area. A value of zero requires usable observations. Missing coverage has no measurement. For water-quality proxies the footprint is restricted to water in both periods. Normalized differences require nonnegative reflectance and a denominator above 0.000001. Areas use the UTM affine determinant and whole pixel centers. A zero baseline has no percentage change.
+
+Sentinel-2 keeps SCL vegetation, bare land and water. Landsat rejects fill, cloud, cirrus, shadow, snow and saturated pixels. Source metadata controls scaling. Fallback factors are 0.0001 for Sentinel-2 with an offset of -0.1 from processing baseline 04.00 and 0.0000275 with offset -0.2 for Landsat. The red-edge proxy requires Sentinel-2. Positive RTC VV power is converted using 10 log10 and filtered over 3 by 3 cells.
+
+Zero is the equal-band boundary for water and built land. The NDVI screen limits vegetation confusion. A 0.1 NBR decline screens for disturbance. Low radar return can indicate smooth water, but terrain shadows can look similar. The slope and permanent-water masks reduce this ambiguity. None of these thresholds is locally calibrated. Sensitivity tests shift index thresholds by 0.05 and radar by 2 dB. Spatial variation and acquisition spread also contribute.
+
+Dates need 70% valid coverage. One additional matched month may replace a sparse pair if the budget permits. Fewer than three dates on either side or fewer than nine common pixels triggers review. The pixel minimum flags footprints smaller than a 3 by 3 neighborhood in area. High confidence requires at least 90% coverage and differences exceeding twice sensitivity for all measured indicators, subject to the review gates. This is a heuristic.
+
+### River analysis
+
+[River tracing](src/geosense/river.py) uses mapped waterways, French Sandre records, Global Dam Watch candidates and [reviewed records](data/reviewed_observations.geojson). The nearest eligible channel must be within 50 m. Unbranched segments are joined before testing a 2 m minimum DEM drop. Tracing stops at junctions. Opposite 60 m corridors exclude overlap. Dividing wetted area by mapped length gives a width proxy. Water paths must cross the snap neighborhood and both endpoint neighborhoods.
+
+Read values.physical_barrier separately from barrier_status. The first describes the reviewed event. The second also requires comparable water and radar observations, timing, directed reaches and water-path support. ERA5 rainfall totals cover the seven days preceding the middle acquisition in each period. A difference above the larger of 5 mm and 25% of the larger sum triggers review. Rainfall cannot establish discharge or causation. A map deletion cannot establish physical removal.
+
+The evidence array links each measurement to catalog items. For rainfall the reproducible query is the item reference and capture_date is the last daily sample. Document dates identify publications. The event interval may be narrower when a source explicitly reports work years. The downloadable COG represents signed change. GeoJSON records the gain or loss footprint, PNGs show measured bands or classified outputs, and JSON sidecars record the grid, acquisitions and layer hashes.
 
 ## Configuration and operations
 
@@ -83,9 +99,9 @@ Live requests disclose public study bounds and dates to providers. [Source terms
 
 Keep the viewer on loopback. No authentication or per-user data isolation is provided. Do not put credentials in questions or locations. Provider calls use restricted HTTPS hosts and temporary signing tokens. Cache storage is local and unencrypted. Check the [security review](docs/SECURITY_REVIEW.md) before deployment.
 
-English, Spanish, French and German keywords can select indicators and river questions. Spanish output is partial. Other languages fall back to English. Use explicit ISO dates and indicator names for ambiguous requests.
+English, Spanish, French and German keywords can select indicators and river questions. Indicator labels and change summaries use those languages. Detailed caveats and some river terms remain in English. Other languages fall back to English. Use explicit ISO dates and indicator names for ambiguous requests.
 
-The server admits two analyses at a time. Eligible change results expire after 15 minutes. On one constrained Docker run an unseen vegetation request took 34.75 s cold and 0.062 s cached. Network conditions vary. If requests time out, reduce the area or choose shorter matching seasons. Check `docker compose logs api` for startup failures. Stop with `docker compose down`. The named volume retains results and artifacts. Monitor disk usage.
+The server admits two analyses at a time. Eligible change results expire after 15 minutes. On one constrained Docker run an unseen vegetation request took 15.469 s cold and 0.063 s cached. Network conditions vary. If requests time out, reduce the area or choose shorter matching seasons. Check `docker compose logs api` for startup failures. Stop with `docker compose down`. The named volume retains results and artifacts. Monitor disk usage.
 
 ## Development and release
 
@@ -93,21 +109,21 @@ Use Python 3.12, Node 24 with npm and Git. Create a virtual environment outside 
 
 **Windows PowerShell**
 
-~~~powershell
+```powershell
 py -3.12 -m venv ..\geosense-env
 ..\geosense-env\Scripts\Activate.ps1
 $env:PYTHONPATH = 'src'
-~~~
+```
 
 If PowerShell blocks npm.ps1, use npm.cmd for the commands below.
 
-**Linux**
+**Linux and macOS**
 
-~~~sh
+```sh
 python3.12 -m venv ../geosense-env
 . ../geosense-env/bin/activate
 export PYTHONPATH=src
-~~~
+```
 
 **Build and run on either platform**
 
@@ -131,7 +147,7 @@ python -B scripts/package.py
 
 For an ordinary checkout, python -m pytest runs the development suite. Its scope excludes the organizer archive test, which recursively rejects even local bytecode. The packaging script runs the full suite with bytecode disabled in the extracted archive, alongside the original validator, artifact checks and Compose configuration check. A clean commit is needed because the archive includes HEAD history. Restore it with git clone history.bundle restored from the extracted directory.
 
-The first command checks saved outputs. The second queries providers into a separate directory. Inspect the evidence before promoting a candidate. Run the [security checks](docs/SECURITY_COMMANDS.md) and the test suite before packaging a clean commit. The ZIP includes a checksum manifest and Git bundle.
+The first command checks saved outputs. Use a fresh directory for each refresh so stale files cannot be mistaken for new layers. The second queries providers into a separate directory. Inspect the evidence before promoting a candidate. Run the [security checks](docs/SECURITY_COMMANDS.md) and the test suite before packaging a clean commit. The ZIP includes a checksum manifest and Git bundle.
 
 | Path | Contents |
 | --- | --- |
@@ -143,5 +159,24 @@ The first command checks saved outputs. The second queries providers into a sepa
 
 See the [technical audit](PROJECT_AUDIT.md) for the 68 checks, benchmark gaps and remaining limitations.
 
+## Test data
 
-## Test data    
+The organizer supplied two site definitions and three development questions in data/. The starter includes templates and reference geometries in challenge/. A separate sites/ collection was unavailable. The inventory of reviewed records is separate from the development questions. Saved reports are read through /reports only. Live requests always resolve the supplied geometry and periods.
+
+| Question | Input | What to inspect |
+| --- | --- | --- |
+| Was the dam removed since 2019? | 48.5786, -1.2336 with 1500 m radius | Vezins publication dates, reported work years, directed reaches and missing observations |
+| Was a weir removed since 2020? | 52.844759, -1.617360 with 1300 m radius | Dove Cliff documentary evidence and river review flag |
+| Compare vegetation and water between 2020 and 2024 | POINT (10.6065 45.5214) | Source dates and evidence IDs |
+| What is the water temperature? | Any valid location | Unsupported request |
+
+For a local PowerShell smoke test after startup, run
+
+```powershell
+$body = @{ location = @(45.01,10.01); question = 'Has water extent changed since 2020?' } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/ask -ContentType application/json -Body $body
+```
+
+For named zones, send an array of objects with name and geometry. Each polygon must lie inside the study area and have a unique name. Register with POST /sites and reuse the returned site_id. A one-off radius override does not replace the registered default. The frontend is served by FastAPI from frontend/dist. After editing it, rebuild with npm run build --prefix frontend and reload. No second web server is needed.
+
+Use python -B -m pytest -o "addopts=-p no:cacheprovider" -q to include the organizer integrity check in a clean checkout. It checks the whole tree for prohibited caches. Use a virtual environment outside the repository. If downloads fail, check provider access and the acquisition dates. A 409 means another analysis replaced the latest result for that site. A 429 means both worker slots are busy. Retry after a request finishes.

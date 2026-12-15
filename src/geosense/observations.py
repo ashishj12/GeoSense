@@ -173,62 +173,86 @@ def observations(provider, site, periods, indicators, collection):
             key=lambda w: abs(int(w[0]["start"][5:7]) - (7 if provider.point.y >= 0 else 1))
         )
     # Keep a small reserve for rainfall and response assembly on retries.
+    best_pair = None
+    best_count = 0
+    extra_searches = 0
     for attempt, (first, last) in enumerate(choices):
-        remaining = provider.remaining()
+        try:
+            remaining = provider.remaining()
+        except Missing:
+            if best_pair:
+                return grid, best_pair
+            raise
+        if best_pair:
+            if extra_searches or (remaining is not None and remaining < 65):
+                break
+            extra_searches += 1
         if attempt and remaining is not None and remaining < 8:
             break
-        with ThreadPoolExecutor(6) as pool:
-            groups = list(pool.map(lambda w: provider.search(collection, w), [first, last]))
-            if not all(groups):
-                continue
-            if collection == S1:
-                # Rank tracks by shared date support, not the first item in a catalogue.
-                dates = []
-                for items in groups:
-                    tracks = defaultdict(set)
-                    for item in items:
-                        track = orbit(item)
-                        if None not in track:
-                            tracks[track].add(item["properties"]["datetime"][:10])
-                    dates.append(tracks)
-                candidates = dates[0].keys() & dates[1].keys()
-                if not candidates:
+        try:
+            with ThreadPoolExecutor(6) as pool:
+                groups = list(pool.map(lambda w: provider.search(collection, w), [first, last]))
+                if not all(groups):
                     continue
-                common = max(
-                    candidates,
-                    key=lambda track: (min(len(side[track]) for side in dates), str(track)),
-                )
-                groups = [[item for item in items if orbit(item) == common] for items in groups]
-                (occurrence, occurrence_sources), (dem, terrain_sources) = pool.map(
-                    load, [GSW, DEM]
-                )
-            jobs = []
-            for items, role in zip(groups, ["before", "after"]):
-                days = defaultdict(list)
-                for item in items:
-                    days[item["properties"]["datetime"][:10]].append(item)
-                jobs.append(
-                    [
-                        pool.submit(mosaic, provider, items, role, grid, names)
-                        for items in list(days.values())[: LIMIT + 1]
+                if collection == S1:
+                    # Rank tracks by shared date support, not the first item in a catalogue.
+                    dates = []
+                    for items in groups:
+                        tracks = defaultdict(set)
+                        for item in items:
+                            track = orbit(item)
+                            if None not in track:
+                                tracks[track].add(item["properties"]["datetime"][:10])
+                        dates.append(tracks)
+                    candidates = dates[0].keys() & dates[1].keys()
+                    if not candidates:
+                        continue
+                    common = max(
+                        candidates,
+                        key=lambda track: (min(len(side[track]) for side in dates), str(track)),
+                    )
+                    groups = [
+                        [item for item in items if orbit(item) == common] for items in groups
                     ]
-                )
-            pair = []
-            for batch in jobs:
-                rows = []
-                for job in batch:
-                    out = job.result()
-                    if out:
-                        bands, evidence = out
-                        if collection == S1:
-                            bands = radar(bands["vv"], occurrence, dem, 30)
-                            if np.isfinite(bands["db"][grid.mask]).mean() < COVER:
-                                continue
-                            evidence = evidence + occurrence_sources + terrain_sources
-                        rows.append((bands, evidence))
-                    if len(rows) >= LIMIT:
-                        break
-                pair.append(rows)
-            if all(pair):
-                return grid, pair
+                    (occurrence, occurrence_sources), (dem, terrain_sources) = pool.map(
+                        load, [GSW, DEM]
+                    )
+                jobs = []
+                for items, role in zip(groups, ["before", "after"]):
+                    days = defaultdict(list)
+                    for item in items:
+                        days[item["properties"]["datetime"][:10]].append(item)
+                    jobs.append(
+                        [
+                            pool.submit(mosaic, provider, items, role, grid, names)
+                            for items in list(days.values())[: LIMIT + 1]
+                        ]
+                    )
+                pair = []
+                for batch in jobs:
+                    rows = []
+                    for job in batch:
+                        out = job.result()
+                        if out:
+                            bands, evidence = out
+                            if collection == S1:
+                                bands = radar(bands["vv"], occurrence, dem, 30)
+                                if np.isfinite(bands["db"][grid.mask]).mean() < COVER:
+                                    continue
+                                evidence = evidence + occurrence_sources + terrain_sources
+                            rows.append((bands, evidence))
+                        if len(rows) >= LIMIT:
+                            break
+                    pair.append(rows)
+                count = min(map(len, pair))
+                if count >= min(3, LIMIT):
+                    return grid, pair
+                if count > best_count:
+                    best_count, best_pair = count, pair
+        except SOURCE_ERRORS:
+            if best_pair:
+                return grid, best_pair
+            raise
+    if best_pair:
+        return grid, best_pair
     raise InsufficientScenes(collection + " has too few usable matched scenes")

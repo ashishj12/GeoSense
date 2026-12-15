@@ -17,6 +17,8 @@ export type Row = {
   unit: string;
   source_display?: { band: string; minimum: number; maximum: number };
   coverage: number;
+  support_ha?: number;
+  common_pixels?: number;
   percent_change: number | null;
   scene_count: number[];
   artifacts: Record<string, string>;

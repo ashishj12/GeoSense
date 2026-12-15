@@ -78,7 +78,9 @@ def prepare(payload):
         raise
     except SOURCE_ERRORS:
         raise HTTPException(422, "Check coordinates, zones and ISO date ranges") from None
-    storage.put(root, "site:" + site["site_id"], site)
+    # A one-off radius or zone override must not mutate registration defaults.
+    if "site_id" not in payload:
+        storage.put(root, "site:" + site["site_id"], site)
     return site, options
 
 
@@ -102,7 +104,8 @@ def run(payload):
         site_id = site["site_id"]
         key = "cache:" + digest(
             [
-                "v2.2",
+                "v2.3",
+                os.getenv("ANALYSIS_TIMEOUT_SECONDS"),
                 os.getenv("MAX_PIXELS"),
                 site,
                 options,

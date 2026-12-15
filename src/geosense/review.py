@@ -20,6 +20,7 @@ def lookup(site, kind, periods, ev, notes):
     ids = set()
     states = []
     events = {}
+    reported = {}
     locations = {}
     center = project(shape(site["location"]).centroid, 4326, site["crs"])
     for f in read(INVENTORY)["features"]:
@@ -37,6 +38,8 @@ def lookup(site, kind, periods, ev, notes):
         if attrs["state"] not in ("Present", "Absent") or attrs.get("reviewed") is not True:
             continue
         locations[e["evidence_id"]] = list(shape(f["geometry"]).centroid.coords[0])
+        if attrs.get("reported_years") and attrs.get("event") == "removal_completed":
+            reported[e["evidence_id"]] = attrs["reported_years"]
         events[e["evidence_id"]] = attrs.get("event")
         ev.append(e)
         ids.add(attrs["object_id"])
@@ -58,7 +61,14 @@ def lookup(site, kind, periods, ev, notes):
     window["location"] = locations[max(states)[2]]
     window["sources"] = [ref for _, _, ref in sorted(states)]
     if window["earliest"]:
-        completion = events[window["evidence_ids"][-1]] == "removal_completed"
+        prior, current = window["evidence_ids"]
+        completion = events[current] == "removal_completed"
+        if current in reported:
+            window["reported_years"] = reported[current]
+        if events[prior] == "removal_in_progress":
+            notes.append(
+                "The earlier document describes partial demolition, not an intact barrier."
+            )
         if state == "Present":
             window["event"] = "appearance"
         else:
@@ -138,7 +148,10 @@ def river_decision(state, window, result, hydro, sparse):
     a, b = result["periods"]["before"], result["periods"]["after"]
     if not window.get("earliest") or state not in ("Present", "Absent") or sparse or not hydro:
         return "Uncertain"
-    if not (a["end"] <= window["earliest"][:10] < window["latest"][:10] <= b["start"]):
+    years = window.get("reported_years")
+    if years and not (int(a["end"][:4]) < years[0] <= years[-1] < int(b["start"][:4])):
+        return "Uncertain"
+    if not (a["end"] < window["earliest"][:10] < window["latest"][:10] < b["start"]):
         return "Uncertain"
     if any(path.get(t) is None for t in ("before", "after")):
         return "Uncertain"

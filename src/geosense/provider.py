@@ -112,6 +112,11 @@ def evidence(provider, collection, item, stamp, bands, role, licence, attributio
     return e
 
 
+# Serialize GDAL in-memory mask creation. Concurrent rasterization can
+# race during MEM dataset initialization even when both transforms are valid.
+_mask_lock = threading.Lock()
+
+
 class Grid:
     def __init__(self, site, res):
         self.crs = site["crs"]
@@ -127,7 +132,8 @@ class Grid:
         self.ha = abs(self.transform.determinant) / 10000
 
     def inside(self, geometry):
-        return geometry_mask([mapping(geometry)], self.shape, self.transform, invert=True)
+        with _mask_lock:
+            return geometry_mask([mapping(geometry)], self.shape, self.transform, invert=True)
 
 
 def quality(bands, collection):

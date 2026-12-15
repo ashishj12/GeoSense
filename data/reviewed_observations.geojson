@@ -59,6 +59,70 @@
         },
         "event": "removal_completed"
       }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -1.2336,
+          48.5786
+        ]
+      },
+      "properties": {
+        "category": "river_barrier_removal",
+        "object_id": "https://www.barrages-cfbr.eu/Vezins.html",
+        "reviewed": true,
+        "state": "Present",
+        "evidence": {
+          "provider": "Dam Removal Europe",
+          "collection": "Selune river restoration",
+          "scene_or_item_id": "https://damremoval.eu/update-vezins-dam-nearly-halfway-removed/",
+          "capture_date": "2019-08-30",
+          "bands": [
+            "Vezins structure partially demolished, removal in progress"
+          ],
+          "role": "document publication",
+          "licence": "Factual reference only. Original publishers retain rights.",
+          "attribution": "Dam Removal Europe / location from CFBR https://www.barrages-cfbr.eu/Vezins.html",
+          "evidence_id": "efb1efc29f1e7e4a0d698d60"
+        },
+        "event": "removal_in_progress"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -1.2336,
+          48.5786
+        ]
+      },
+      "properties": {
+        "category": "river_barrier_removal",
+        "object_id": "https://www.barrages-cfbr.eu/Vezins.html",
+        "reviewed": true,
+        "state": "Absent",
+        "evidence": {
+          "provider": "INRAE",
+          "collection": "Selune river restoration",
+          "scene_or_item_id": "https://www.inrae.fr/actualites/scientifiques-annoncent-retour-poissons-migrateurs-selune-normandie",
+          "capture_date": "2023-11-08",
+          "bands": [
+            "Vezins dismantled in 2019-2020"
+          ],
+          "role": "document publication",
+          "licence": "Factual reference only. Original publishers retain rights.",
+          "attribution": "INRAE / location from CFBR https://www.barrages-cfbr.eu/Vezins.html",
+          "evidence_id": "70ec9d6ca22366a1b0d9a2eb"
+        },
+        "event": "removal_completed",
+        "reported_years": [
+          2019,
+          2020
+        ]
+      }
     }
   ]
 }

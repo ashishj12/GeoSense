@@ -52,7 +52,7 @@ page(
         ),
         (
             "Search and alignment",
-            "Microsoft Planetary Computer STAC searches intersect the study bounds. Compare a shared calendar month, favoring local summer for full years. Retry matching months while time remains. Rank optical items by scene cloud cover, then item ID. Read signed COG windows, warp continuous bands bilinearly and categories by nearest neighbor. Mosaic same-day coverage, then take the pixel median across up to three dates per period by default.",
+            "Microsoft Planetary Computer STAC searches intersect the study bounds. Compare a shared calendar month, favoring local summer for full years. Retry missing pairs within budget. Allow one more search for sparse pairs. Rank optical items by scene cloud cover, then item ID. Read signed COG windows, warp continuous bands bilinearly and categories by nearest neighbor. Mosaic same-day coverage, then take the pixel median across up to three dates per period by default.",
         ),
         (
             "Optical screening",
@@ -67,7 +67,7 @@ page(
 page(
     2,
     "From reflectance to change",
-    "D(a, b) = (a - b) / (a + b). Exclude absolute denominators at or below 0.000001.",
+    "D(a, b) = (a - b) / (a + b). Require nonnegative inputs and a denominator above 0.000001.",
     [
         (
             "Water and vegetation",
@@ -102,15 +102,15 @@ page(
         ),
         (
             "Directed reaches",
-            "Clip river lines to the area interior and sample Copernicus DEM (Earth Search or Planetary Computer) at their endpoints. Orient a line from higher to lower terrain only with at least 2 m of separation. Connect coincident vertices and split at the projected candidate within 50 m. Trace each direction for up to 1.5 km, bounded by radius. Stop at junctions. Reject cycles, ambiguous snaps and reaches below 60 m. Buildings, flat water and bridges can distort elevations.",
+            "Clip lines, split at intersections and merge unbranched segments. Sample Copernicus DEM at both ends. Orient a line from higher to lower terrain only with at least 2 m of separation. Connect coincident vertices and split at the projected candidate within 50 m. Trace each direction for up to 1.5 km, bounded by radius. Stop at junctions. Reject cycles, ambiguous snaps and reaches below 60 m. Buildings, flat water and bridges can distort elevations.",
         ),
         (
             "Water path and hydrology",
-            "Use corridors extending 60 m on each side. Divide wetted area by reach length for an inundation-width proxy. Four-neighbor water components must touch both 45 m end neighborhoods to establish a path. Compare seven preceding days of ERA5 precipitation via Open-Meteo for the middle selected date in each period. Flag differences over the greater of 5 mm or 25% of the larger sum. Rainfall cannot replace discharge or establish causation.",
+            "Buffer each reach by 60 m and exclude overlap. Divide wetted area by reach length for an inundation-width proxy. Four-neighbor water components must touch 45 m neighborhoods at the snap and both ends to establish a path. Compare seven preceding days of ERA5 precipitation via Open-Meteo for the middle selected date in each period. Flag differences over the greater of 5 mm or 25% of the larger sum. Rainfall cannot replace discharge or establish causation.",
         ),
         (
             "Timing and review",
-            "Independently reviewed observations can bound a transition from the last old state to the first new state. Agency publication dates bound the Dove Cliff case. They do not date the works. Missing or conflicting support, small objects, unresolved flow, unmatched hydrology and fewer than three dates trigger review. High confidence requires complete support, at least 90% common coverage and changes beyond twice sensitivity. These bands have no ground-truth calibration.",
+            "Independently reviewed observations can bound a transition from the last old state to the first new state. Dove Cliff and Vezins records separate publication dates from reported works. Missing or conflicting support, small objects, fewer than nine common pixels, unresolved flow, unmatched hydrology and fewer than three dates trigger review. High confidence requires complete support, at least 90% common coverage and changes beyond twice sensitivity. These bands have no ground-truth calibration.",
         ),
         (
             "Reproducibility",

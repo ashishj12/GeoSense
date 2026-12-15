@@ -58,8 +58,14 @@ function Comparison({ rows }: { rows: Row[] }) {
         ))}
       </div>
       <p>
-        Common coverage {(row.coverage * 100).toFixed(1)}% of the area. Relative
-        change{" "}
+        Common coverage {(row.coverage * 100).toFixed(1)}% of the area.{" "}
+        {row.support_ha !== undefined && row.common_pixels !== undefined && (
+          <>
+            {row.common_pixels.toLocaleString()} pixels (
+            {row.support_ha.toFixed(2)} ha).{" "}
+          </>
+        )}
+        Relative change{" "}
         {row.percent_change === null
           ? "undefined for a zero baseline"
           : row.percent_change.toFixed(1) + "%"}
@@ -210,7 +216,7 @@ export function Results({ answer }: { answer: Report }) {
       )}
       {!rows.length && <p>Measurements and comparison chips unavailable.</p>}
       {answer.barrier_status && (
-        <details>
+        <details open={Boolean(answer.removal_window?.earliest)}>
           <summary>Barrier · {answer.barrier_status}</summary>
           <River answer={answer} />
         </details>
@@ -229,13 +235,17 @@ export function Results({ answer }: { answer: Report }) {
                 {e.provider} · {e.capture_date}
                 <br />
                 {e.role === "document publication" &&
-                e.scene_or_item_id.startsWith("https://www.gov.uk/") ? (
+                [
+                  "https://www.gov.uk/",
+                  "https://www.inrae.fr/",
+                  "https://damremoval.eu/",
+                ].some((prefix) => e.scene_or_item_id.startsWith(prefix)) ? (
                   <a
                     href={e.scene_or_item_id}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    Open source document (GOV.UK)
+                    Open source document ({e.provider})
                   </a>
                 ) : (
                   e.scene_or_item_id

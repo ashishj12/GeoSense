@@ -1,3 +1,7 @@
+## Live demo
+
+[Watch the GeoSense live demo](https://drive.google.com/file/d/1e5HvLdR4CUToSyhu7o4vOcx2Q93b2l91/view?usp=sharing)
+
 # GeoSense
 
 GeoSense compares satellite observations of the same place over time. Ask a question about water, vegetation or a river barrier. The map shows where the change occurred, which observations support it and when the result needs review.
@@ -32,14 +36,14 @@ For recent imagery, ask **What is the latest water area?** GeoSense searches the
 
 ## Operating limits
 
-| Setting | Default |
-| --- | --- |
-| `OFFLINE` | `0`. Set to `1` in a local `.env` before startup to block provider calls. |
-| `ENABLE_OVERPASS` | `0`. Optional map history is off. |
-| `MAX_SCENES_PER_PERIOD` | 3 acquisition dates |
-| `MAX_AREA_KM2` and `MAX_PIXELS` | 100 km² and 500,000 pixels |
-| `ANALYSIS_TIMEOUT_SECONDS` | 150 seconds for provider work. Active reads may finish later. |
-| `CACHE_DIR` | Docker stores results in the `/store` volume. Local runs use `.local`. |
+| Setting                         | Default                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------- |
+| `OFFLINE`                       | `0`. Set to `1` in a local `.env` before startup to block provider calls. |
+| `ENABLE_OVERPASS`               | `0`. Optional map history is off.                                         |
+| `MAX_SCENES_PER_PERIOD`         | 3 acquisition dates                                                       |
+| `MAX_AREA_KM2` and `MAX_PIXELS` | 100 km² and 500,000 pixels                                                |
+| `ANALYSIS_TIMEOUT_SECONDS`      | 150 seconds for provider work. Active reads may finish later.             |
+| `CACHE_DIR`                     | Docker stores results in the `/store` volume. Local runs use `.local`.    |
 
 Live requests share study bounds and dates with providers. Keep this unauthenticated service on loopback. One recorded Docker vegetation query took 15.47 s on first use and 0.063 s from cache. Network and coverage affect runtime.
 

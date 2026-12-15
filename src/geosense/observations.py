@@ -93,7 +93,10 @@ def terrain(provider, grid):
     key = (grid.crs, grid.transform, grid.shape)
     with provider.terrain_lock:
         if key not in provider.terrain_cache:
-            for alternate in (False, True):
+            # One last primary-catalogue attempt after both mirrors fail.
+            for attempt, alternate in enumerate((False, True, False)):
+                if attempt == 2 and provider.remaining() < 35:
+                    raise Missing("Missing terrain coverage")
                 try:
                     items = provider.search(DEM, earth_search=alternate)
                     result = mosaic(
@@ -169,8 +172,11 @@ def observations(provider, site, periods, indicators, collection):
         choices.sort(
             key=lambda w: abs(int(w[0]["start"][5:7]) - (7 if provider.point.y >= 0 else 1))
         )
-    for first, last in choices[:3]:
-        provider.remaining()
+    # Keep a small reserve for rainfall and response assembly on retries.
+    for attempt, (first, last) in enumerate(choices):
+        remaining = provider.remaining()
+        if attempt and remaining is not None and remaining < 8:
+            break
         with ThreadPoolExecutor(6) as pool:
             groups = list(pool.map(lambda w: provider.search(collection, w), [first, last]))
             if not all(groups):

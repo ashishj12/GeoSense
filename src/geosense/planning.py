@@ -34,13 +34,13 @@ def period(interval):
 
 
 INDICATOR_PATTERNS = {
-    "water": r"water|lake|reservoir|mndwi|agua",
-    "vegetation": "veget|ndvi|forest|green",
-    "built": r"built|ndbi|bare|urban",
-    "burn": "burn|fire|nbr",
-    "turbidity": "turbi|ndti",
-    "chlorophyll": "chlor|ndci",
-    "flood": "flood|inund",
+    "water": r"water|lake|reservoir|mndwi|agua|\beau\b|wasser|lagos?|lacs?",
+    "vegetation": "veget|végét|ndvi|forest|green|bosque|forêt|wald",
+    "built": r"built|ndbi|bare|urban|bebau",
+    "burn": "burn|fire|nbr|incendi|brand",
+    "turbidity": "turbi|ndti|trübung",
+    "chlorophyll": "chlor|ndci|clorofil",
+    "flood": "flood|inund|inond|hochwasser|überschwemm",
 }
 
 
@@ -49,7 +49,7 @@ def plan(request: dict, site: dict, today: date | None = None) -> AnalysisPlan:
     text = request["question"].lower()
     river = bool(
         re.search(
-            r"\b(?:barriers?|weirs?|dams?|upstream|downstream|presa|river removal|connected reach(?:es)?)\b",
+            r"\b(?:barriers?|weirs?|dams?|upstream|downstream|presas?|azudes?|barrages?|seuils?|wehr|wehre|staudamm|aguas arriba|aguas abajo|amont|aval|flussaufwärts|flussabwärts|river removal|connected reach(?:es)?)\b",
             text,
         )
     )
@@ -77,7 +77,8 @@ def plan(request: dict, site: dict, today: date | None = None) -> AnalysisPlan:
         indicators = list(dict.fromkeys(indicators + ["water", "flood"]))
     structure = bool(
         re.search(
-            r"\b(?:structures?|buildings?|bridges?|still present|disappeared|appeared)\b", text
+            r"\b(?:structures?|buildings?|bridges?|puentes?|ponts?|brücke|still present|disappeared|appeared)\b",
+            text,
         )
     )
     if river:
@@ -88,9 +89,14 @@ def plan(request: dict, site: dict, today: date | None = None) -> AnalysisPlan:
         kind = "change"
     else:
         kind = "unsupported"
-    language = request.get(
-        "language", "es" if re.search("agua|spanish|español", text) else "en"
-    ).lower()
+    inferred = "en"
+    if re.search(r"agua|presa|azud|bosque|inund|español|spanish|puente|clorofil", text):
+        inferred = "es"
+    elif re.search(r"\beau\b|barrage|inond|végét|amont|aval|forêt", text):
+        inferred = "fr"
+    elif re.search(r"wasser|wehr|staudamm|wald|brücke", text):
+        inferred = "de"
+    language = request.get("language", inferred).lower()
     require(re.fullmatch("[a-z]{2,8}(-[a-z0-9]{1,8})*", language), "Invalid language tag")
     periods = comparison_periods(request, site, text, today)
     return AnalysisPlan(kind, indicators, periods, language)
@@ -105,7 +111,10 @@ def comparison_periods(request: dict, site: dict, text: str, today: date) -> dic
     years = [int(y) for y in re.findall(r"\b(?:19|20)\d{2}\b(?!\s*(?:m|km)\b)", text)]
     dates = re.findall(r"\b\d{4}-\d\d-\d\d\b", text)
     event = request.get("event_date") or (dates[0] if len(dates) == 1 else None)
-    relative = re.search(r"last (\d+) years", text)
+    relative = re.search(
+        r"(?:last|ultimos|\u00faltimos|derniers|letzten) (\d+) (?:years|a\u00f1os|ans|jahre[n]?)",
+        text,
+    )
     start = last - int(relative[1]) if relative else last - 1
     end = last
     if len(years) >= 2:
@@ -121,7 +130,11 @@ def comparison_periods(request: dict, site: dict, text: str, today: date) -> dic
     if event:
         year = date.fromisoformat(event[:10]).year
         start, end = year - 1, year + 1
-    if re.search(r"\b(latest|today|current|now)\b", text) and not event and not years:
+    if (
+        re.search(r"\b(latest|today|current|now|hoy|ahora|actuel|heute|jetzt)\b", text)
+        and not event
+        and not years
+    ):
         end = [str(today - timedelta(days=45)), str(today)]
         start = [str(date.fromisoformat(pattern) - timedelta(days=365)) for pattern in end]
     periods = {

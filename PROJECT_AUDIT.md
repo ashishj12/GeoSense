@@ -1,41 +1,43 @@
-# GeoSense technical audit · 14 December 2026
+# GeoSense technical audit | 15 December 2026
 
-**Verdict — PARTIAL.** The application can be reviewed locally. No hosted demonstration or independently verified positive removal case is available. Do not interpret passing software checks as geospatial accuracy. No external upload was performed.
+**Partial compliance.** The local application and recording work. A hosted demo URL and any additional organizer fixtures remain unavailable. No public upload was made.
 
 ## Assessment basis
 
-The [challenge page capture](docs/CHALLENGE_REQUIREMENTS.txt), [draft specification](challenge/CHALLENGE_SPEC.md), [review context](challenge/REVIEW_CONTEXT_UPDATE.md) and [schemas](schemas/) control this assessment. The master prompt and older status reports provide context only. The review describes different filenames, relaxed evidence fields and extra status classes. Serialization uses the on-disk schemas, including all nine evidence keys and the five conditional river fields. The sample river answer omits required fields. The published 100-point weights take precedence over a conflicting 15-point generality reference.
+The [challenge page capture](docs/CHALLENGE_REQUIREMENTS.txt), [draft specification](challenge/CHALLENGE_SPEC.md), [review context](challenge/REVIEW_CONTEXT_UPDATE.md) and [schemas](schemas/) control this assessment. The review describes different filenames, relaxed evidence fields and extra status classes. Serialization uses the on-disk schemas, including all nine evidence keys and the five conditional river fields. The sample river answer omits required fields. The published 100-point weights take precedence over a conflicting 15-point generality reference.
 
 The two supplied sites and three questions are development fixtures. Their reference polygons coincide despite separate manifest points. The resolver uses manifest inputs. No additional sites folder or forum update was supplied. The 25-site development set, 10 validation sites, 40–50 private sites and 4/2/6 European split are unavailable. Specification §§12–14 and 19 are organizer dependencies. Label review, adjudication, control proportions, ±15% area, ±0.05 index, ±10 percentage-point change, exact status, timing and adjacent confidence tolerances are **UNVERIFIED**.
 
-## Findings and corrections
+## Review findings
 
-- **Hardcoding.** No production path from a question ID or coordinate to a stored answer was found. The example now reads only public input fields. The map’s initial viewport, documented scientific thresholds and test inputs remain explicit. Saved reports are labelled and isolated. No LLM or mock provider supplies observations.
-- **Science.** Earlier mosaics could overwrite higher-ranked observations and overcount dates in small zones. Same-day tiles now fill gaps. Dates and evidence follow spatial support. Radar orbits favor shared date support. Invalid elevation and occurrence cells are masked. ERA5 retains the request and daily totals. Neither height nor discharge is measured directly.
-- **River review.** A water-path record alone could satisfy an incomplete decision test. Both directed reaches and measurements are now required. Tracing stops at a junction without selecting a tributary. Historical tags, mapped barrier candidates and physical observations stay distinct. The secondary GLO-30 catalogue has an exact bucket and tile check. Terrain windows are shared within one request.
-- **API and viewer.** Unsupported explicit indicators are rejected. Fire damage no longer triggers a dam query. GET requests check the run ID before replacing the response data. Cache keys include the method version and pixel budget. The map supports a local coastline and grid. Comparison shows measured median bands where available, derived masks, common coverage and percentage change. Saved results are cleared on form changes.
-- **Repository.** All 41 organizer, data, example and schema Git blobs match the pre-reorganization revision 2d9986f at their original paths. Prior starter checksums differ from the working tree and remain historical. Application code stays under src and frontend. Test doubles remain in tests. Superseded generated results moved into ignored backup storage. Build files, databases, captures, dependencies, development prompts and scanner reports are excluded from the working archive. Git history retains tracked originals. The original user edit in .gitignore is outside the release commit.
-- **Risk.** External calls use fixed hosts, response limits and nonredirecting metadata requests. GDAL window reads may outlast a request budget. Disk use from saved sites and artifacts requires operator monitoring. This loopback service has no public multi-user authorization. No claim of penetration testing or production certification is made.
+The submission instructions explicitly mention both data/ and sites/. The original tree at 2d9986f contains manifests, reference_geometry and site_templates. No sites/ path appears in Git history. All supplied inputs, templates and reference geometry are preserved. The reference files live under challenge/. The validator shebang was restored. Comparing challenge, examples, schemas, the two organizer tests, workflows and the original manifests with bdda902 found no remaining Git content differences. The original starter checksums are historical. The previous release manifest had 17 mismatches. Build products now stay outside version control and scripts/package.py generates one fresh manifest and one verified HEAD bundle.
 
-## Reproduction evidence
+### Physical evidence and river impact
 
-Baseline at f0a3bfb passed 42 tests. The revised suite passed 56. Ruff, formatting, Prettier, TypeScript, Vite, organizer validation and the independent artifact verifier passed. The organizer script checks only question IDs and nonempty answers. The additional checks validate canonical rows, dates, evidence linkage, hashes, COG layout and totals, PNG alpha, sidecars and polygon areas. Rasterio intermittently warned during concurrent rasterization. Delivered rasters reopened with projected CRS and transform.
+The [reviewed observations](data/reviewed_observations.geojson) link two [Environment Agency publications](docs/DATA_AND_LICENSES.md) through the same structure and grid reference. The 2019-04-26 application describes an existing weir. The 2021-10-15 notice confirms removal. These are publications from one authority, independent of the satellite analysis. They cannot establish the exact work day. The point was transformed from SK 25869 27541. A Docker request comparing 2018 and 2023 at this point took 51.58 s on a miss. It returned values.physical_barrier with status Absent, event removal and two traceable references. The combined barrier_status stayed Uncertain. There was no DEM-supported channel within 50 m, rainfall differed and observations were sparse. Do not attribute water or flood changes to the works.
 
-| Saved run | Time on host | Result and interpretation |
-| --- | ---: | --- |
-| q_dev_001 | 68.42 s | Water and radar measurements, unresolved snap and removal. Derived chips only. |
-| q_dev_002 | 80.20 s | Both whole-area measurements, incompatible radar rainfall, unresolved removal. |
-| q_dev_003 | 15.16 s | Water 0.08 to 0.60 ha. Change +0.52 within ±0.82 ha sensitivity. |
+review.lookup handles stable observations separately from transitions. Only explicit completion evidence upgrades a disappearance to removal. review.resolve_barrier tests agreement between dated map states and a recognized inventory state. Edits cannot date construction or removal. Conflicts require review. Sandre is national, the GDW mirror is a third-party spatial inventory, and Overpass history remains opt-in. A live German search identified GDW_ID 3673 at Eder. The inventory alone cannot validate physical condition. One reviewed event provides limited coverage of European removals.
 
-These are complete responses from two fresh TestClient runs, selected for sensor coverage and three dates on each side. The first predates optional band previews. The others include source bands. No measurements were spliced. The delivery contains 39 unique evidence records, four COGs, two GeoJSON files, eleven PNGs and five sidecars. Content addressing shares identical artifacts. Later attempts lost DEM or optical reads and sometimes returned only one date. A 149.66 s run reached the provider deadline and lacked flood data. Reproduction depends on access, scene availability and selected dates.
+river.trace rejects ambiguous snaps, flat or missing nearest terrain and cycles. The walk stops at junctions. Opposite measurement masks exclude shared pixels. Wetted width and its sensitivity reflect water area divided by mapped length. Width cannot measure stage or discharge. A mapped Freiburg confluence was rejected. A Zurich request produced water and flood values with unresolved connectivity. A separate Freiburg request lost radar support when terrain was unavailable. A further test at a mapped segment midpoint took 143.97 s and had insufficient radar dates and no terrain-supported channel. Reach and path arithmetic were tested on controlled geometries.
 
-Supplemental optical tests near Lake Garda exercised all six optical indicators. A Landsat 2005/2010 run measured 78.39 ha in both periods with rainfall mismatch. European tests near Zürich and Grenoble encountered missing terrain or ambiguous channels. Freiburg returned two directed reaches and zonal radar and water measurements. The endpoint water path remained unresolved. No independently labelled structure or barrier event was available.
+### Measurements and evidence
 
-Compose ran with 4,000,000,000 NanoCPUs, 17,179,869,184 bytes RAM, UID 10001 and no GPU request. A new 660 m WKT point vegetation request took 67.906 s on a confirmed cache miss and 0.063 s on a hit. A WKT polygon took 17.609 s. A rolling 880 m query took 49.484 s and used imagery through 6 December 2026. These samples meet the 180/15 s targets. They do not establish worst-case latency.
+All development questions were refreshed together. The first batch lost one flood measurement when both DEM sources failed. A bounded terrain retry was added and the entire batch was repeated in a new cache. Only the second batch is bundled. Dates can differ when remote tile reads fail. The seasonal search now continues beyond three candidate months when time permits. Sparse successful pairs still trigger review.
 
-Chrome checked the map, errors, disconnected interaction, preview, live question, signal/mask switch, downloads, evidence, uncertain response and saved-run reset. Screenshots at 1440, 1024 and 390 pixels were inspected. The first signal selector was ambiguous. An explicit accessible combobox name fixed it. The new 1360 by 850 recording is 66.88 seconds long. Poppler reports three PDF pages.
+| Question | Cold seconds | Supporting records | Result |
+| --- | ---: | ---: | --- |
+| q_dev_001 | 128.45 | 17 | Water and flood both 0 to 0 ha. Two baseline radar dates. Low confidence. |
+| q_dev_002 | 92.22 | 18 | Water and flood both 0 to 0 ha. No reliable connected channel. Low confidence. |
+| q_dev_003 | 18.38 | 6 | Water 0.08 to 0.60 ha. Difference +0.52 ha within sensitivity of 0.82 ha. Medium confidence. |
 
-OpenGrep scanned 123 tracked files with 554 rules and returned zero findings and errors. Standard size and directory skips applied. Local Trivy image and filesystem scans used the cached database, including development dependencies in the filesystem pass. No vulnerabilities, secrets or configuration findings were reported. Python licence auto-discovery was incomplete. The separate metadata inventory is retained. GitHub-hosted CI and the official organizer environment remain UNVERIFIED.
+Both river answers require review. Zero classified area does not exclude subpixel streams. The bundle contains 34 distinct evidence records, four unique COGs, two GeoJSON collections, 15 PNGs and five metadata sidecars. Identical artifacts share content hashes. scripts/benchmark.py checks coverage, hashes, projected raster totals, image masks, signed polygon areas, schema validity, dates and evidence references. A separate calculation counted classified PNG pixels against projected pixel areas for all five measurements. Independent arithmetic checks on 300 optical samples and four uniform radar powers agreed with the classifiers. Live Garda requests returned six optical indicators and a 2005/2010 Landsat comparison. These checks establish numerical consistency. No ground-truth accuracy estimate is available.
+
+### Engineering verification
+
+- Python 3.12, scripts/check.py, 67 development tests passed. Ruff, frontend formatting, TypeScript, production build and the original validator passed. Some runs emitted a Rasterio georeferencing warning on test masks. Release verification runs the unmodified organizer integrity test too, in a bytecode-free extraction. Local development caches are excluded from the ZIP.
+- Docker Compose reported healthy with four CPUs, 16 GiB and UID 10001. Unseen vegetation queries in 2019 and 2024 returned six source records each. WKT point cold/hit took 34.75/0.062 s and WKT polygon 19.86/0.046 s. These samples meet 180/15 s. In-flight reads can outlast the provider deadline.
+- Chrome exercised the map, live analysis, evidence, downloads, image switching, offline interaction, error states, saved-run reset and mobile focus. Screenshots were inspected at tablet and phone sizes. Local media playback reached 66.88 s at 1360 by 850. Poppler reported three A4 pages.
+- OpenGrep reported zero findings and errors on 119 files under 554 rules, subject to standard size and directory skips. Trivy with a cached database found no vulnerabilities, secrets or misconfiguration findings across the filesystem and image checks. Filesystem licence findings comprise 41 low and 12 medium. Python licence discovery was incomplete. See docs/LIBRARIES.md. Hosted CI and organizer scans remain unverified.
 
 ## Deliverables and score
 
@@ -49,7 +51,7 @@ OpenGrep scanned 123 tracked files with 554 rules and returned zero findings and
 | §§16–17 packaging and scanning | PARTIAL | Root Compose, history, checksums and preserved organizer inputs. Organizer-hosted scans remain unverified. |
 | §18 scoring | UNVERIFIED | No hidden labels, official grader or hosted score |
 
-Conservative engineering estimate **59/100**, subject to the organizer's zero-score gates. Presence and timing 5/20, indicator accuracy 11/20, answers 11/15, calibration 2/5, evidence 11/15, engineering 12/15 and generality 7/10. This judgment gives limited credit to uncalibrated results and unresolved river cases. It is not a measured benchmark score.
+The largest scoring risks are presence and timing, uncalibrated indicator accuracy, and unresolved connectivity. Reproducible measurements, API contracts and evidence are better supported. No numeric score can be justified without labels and the organizer evaluation. A missing required submission item could still affect eligibility.
 
 ## Constraint matrix
 
@@ -121,9 +123,9 @@ PASS means the named behavior was exercised or directly checked. PARTIAL identif
 | Check | Result | Implementation and evidence |
 | --- | --- | --- |
 | CONSTR_32 | PASS | review and contracts • canonical Present, Absent and Uncertain |
-| CONSTR_33 | PARTIAL | review.lookup • reviewed-state tests only, no independently labelled live case |
-| CONSTR_34 | PARTIAL | river.transition • bounding dates tested, physical timing unverified |
-| CONSTR_35 | PARTIAL | river.inventory and context • Sandre and OSM context. Historical Overpass access limited |
+| CONSTR_33 | PASS | review.lookup and resolve_barrier • stable states, transitions, no-data and a documented removal |
+| CONSTR_34 | PARTIAL | river.transition • two documentary bounds, exact physical timing unknown |
+| CONSTR_35 | PARTIAL | river.inventory, dam_candidates and review.resolve_barrier • dated agreement tested, live Overpass history unverified |
 | CONSTR_36 | PASS | review.lookup and service • conflict, small target and insufficient support tests |
 
 ### REQ_08 Connected river reaches and before/after hydrological comparison · PARTIAL
@@ -131,10 +133,10 @@ PASS means the named behavior was exercised or directly checked. PARTIAL identif
 | Check | Result | Implementation and evidence |
 | --- | --- | --- |
 | CONSTR_37 | PASS | river.waterways • live European spatial queries for raw and registered locations |
-| CONSTR_38 | PARTIAL | river.trace • directed reaches at Freiburg. Flat sites, junctions and missing DEM limit coverage |
+| CONSTR_38 | PARTIAL | river.trace • junction, flat terrain, missing DEM and cycle safeguards. Limited live coverage |
 | CONSTR_39 | PARTIAL | river.zonal • area and width proxy per reach. No gauge or verified removal pair |
 | CONSTR_40 | PARTIAL | river.zonal • radar measurements and synthetic water-path test. No resolved live change across a barrier |
-| CONSTR_41 | PARTIAL | planning and review • open-period requests run, no supported live removal bracket |
+| CONSTR_41 | PARTIAL | planning and review • open periods handled, one documented event, general event coverage limited |
 | CONSTR_42 | PASS | review.river_decision • absent reach data or unmatched rain forces uncertainty |
 
 ### REQ_09 Question mapping, language-model boundary and causation · PARTIAL
@@ -145,7 +147,7 @@ PASS means the named behavior was exercised or directly checked. PARTIAL identif
 | CONSTR_44 | PASS | answers.describe • deterministic formatting from computed fields, no LLM |
 | CONSTR_45 | PASS | service.prepare_result • causal questions get an explicit limitation |
 | CONSTR_46 | PASS | service.prepare_result • pre-sensor, future and subpixel cases |
-| CONSTR_47 | PARTIAL | answers.describe • English and basic Spanish. Technical messages remain English |
+| CONSTR_47 | PARTIAL | planning and answers • English, Spanish, French and German intent keywords, partial Spanish output, English fallback |
 
 ### REQ_10 needs_review, confidence and insufficient-evidence behaviour · PARTIAL
 

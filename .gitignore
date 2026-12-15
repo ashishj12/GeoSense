@@ -14,3 +14,5 @@ frontend/dist/
 .env
 .coverage
 .ruff_cache/
+/history.bundle
+/SUBMISSION.sha256

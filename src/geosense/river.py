@@ -58,10 +58,12 @@ def transition(records, resolved=True):
 def trace(lines, point, height, limit):
     """Split the nearest unambiguous edge and walk the directed channel both ways."""
     graph = nx.DiGraph()
+    unresolved = []
     for line in lines:
         coords = list(line.coords)
         a, b = height(coords[0]), height(coords[-1])
         if not np.isfinite(a + b) or abs(a - b) < 2:
+            unresolved.append(line)
             continue
         if a < b:
             coords.reverse()
@@ -70,6 +72,8 @@ def trace(lines, point, height, limit):
     edges = sorted((LineString([x, y]).distance(point), x, y) for x, y in graph.edges)
     if not edges or edges[0][0] > 50:
         raise Missing("No terrain-supported channel within 50 m")
+    if any(line.distance(point) <= edges[0][0] + 5 for line in unresolved):
+        raise Missing("Nearest channel has flat or missing terrain")
     _, a, b = edges[0]
     if any(d < edges[0][0] + 5 and not {a, b}.intersection((x, y)) for d, x, y in edges[1:]):
         raise Missing("Ambiguous barrier snap")
@@ -84,7 +88,8 @@ def trace(lines, point, height, limit):
         path = [snap, node] if snap != node else [snap]
         distance = Point(snap).distance(Point(node))
         while distance < limit:
-            if graph.in_degree(node) > 1 or graph.out_degree(node) > 1:
+            uncertain_branch = any(line.distance(Point(node)) < 0.01 for line in unresolved)
+            if uncertain_branch or graph.in_degree(node) > 1 or graph.out_degree(node) > 1:
                 # Stop at the first junction. Do not choose a tributary or include its water.
                 if distance < 60:
                     raise Missing("Ambiguous confluence")
@@ -199,6 +204,37 @@ def inventory(provider, site, result, references):
     return [point for point, _ in hits]
 
 
+def dam_candidates(provider, site):
+    """GDW dates have year precision. Retain IDs without inventing capture days."""
+    layer = "https://services8.arcgis.com/oTalEaSXAuyNT7xf/ArcGIS/rest/services/GDW_v1_epsilon_gdb/FeatureServer/0"
+    response = provider.get(
+        layer + "/query",
+        {
+            "geometry": ",".join(map(str, provider.bounds)),
+            "geometryType": "esriGeometryEnvelope",
+            "inSR": 4326,
+            "outSR": 4326,
+            "outFields": "GDW_ID,DAM_NAME,YEAR_DAM,REM_YEAR",
+            "f": "geojson",
+            "resultRecordCount": 60,
+        },
+    )
+    if response.get("exceededTransferLimit") or len(response["features"]) >= 60:
+        raise Missing("Dam inventory truncated")
+    center = project(provider.point, 4326, site["crs"])
+    for feature in response["features"]:
+        point = Point(feature["geometry"]["coordinates"][:2])
+        if project(point, 4326, site["crs"]).distance(center) <= min(site["radius_m"], 150):
+            yield (
+                point,
+                dict(
+                    feature["properties"],
+                    source=layer,
+                    attribution="Global Dam Watch via ArcGIS africa_admin",
+                ),
+            )
+
+
 def context(provider, site, result, notes, references):
     try:
         hits = inventory(provider, site, result, references)
@@ -207,6 +243,14 @@ def context(provider, site, result, notes, references):
     except SOURCE_ERRORS:
         notes.append("National inventory unavailable.")
         hits = []
+    try:
+        candidates = list(dam_candidates(provider, site))
+        if candidates:
+            result["removal_window"]["dam_candidates"] = [row for _, row in candidates]
+            notes.append("Global Dam Watch inventory years alone cannot confirm removal.")
+            hits.extend(point for point, _ in candidates)
+    except SOURCE_ERRORS:
+        notes.append("Global dam inventory unavailable.")
     x, y = provider.point.coords[0]
     radius = site["radius_m"]
     query = f'[out:json][timeout:12];nwr(around:{radius},{y},{x})[~"^(removed:|demolished:)?waterway$"~"^(river|stream|dam|weir)$"];out meta geom;'
@@ -238,17 +282,27 @@ def context(provider, site, result, notes, references):
         elif g.distance(center) < min(radius, 150):
             barriers.append((g, element))
     target = center
+    anchor = result["removal_window"].get("location")
+    if anchor:
+        target = project(Point(anchor), 4326, crs)
     if len(hits) > 1:
+        result["removal_window"]["ambiguous"] = True
         raise Missing("Multiple inventory matches")
     if hits:
-        target = project(hits[0], 4326, crs)
+        candidate = project(hits[0], 4326, crs)
+        if anchor and target.distance(candidate) > 50:
+            raise Missing("Conflicting reviewed and inventory locations")
+        if not anchor:
+            target = candidate
     if len(barriers) > 1:
+        result["removal_window"]["ambiguous"] = True
         raise Missing("Multiple plausible barriers")
     if barriers:
         g, element = barriers[0]
-        if hits and target.distance(g) > 50:
+        if (hits or anchor) and target.distance(g) > 50:
             raise Missing("Conflicting map and inventory locations")
-        target = g.centroid
+        if not anchor:
+            target = g.centroid
         references.append(record(element, "barrier candidate"))
         if g.length < 40:
             notes.append("Barrier size unknown or below two optical pixels.")
@@ -275,12 +329,13 @@ def context(provider, site, result, notes, references):
             status, window = transition(records)
             result["removal_window"]["map_history"] = {
                 "mapped_status": status,
+                "latest_ref": max(records)[2] if records else None,
                 "edit_window": window,
             }
             notes.append("OSM edit times cannot establish physical removal dates.")
         except SOURCE_ERRORS:
             notes.append("OSM version history unavailable.")
-    elif not hits:
+    elif not hits and not anchor:
         notes.append("No unique mapped barrier. Reaches refer to the requested location only.")
     grid = Grid(site, 30)
     if not lines:
@@ -325,7 +380,10 @@ def zonal(result, reaches, indicator, grid, pair):
     zones = {
         name: grid.inside(line.buffer(60, cap_style="flat")) for name, line in reaches.items()
     }
+    # At bends a pixel can lie in both buffers. Never count it on both sides.
+    overlap = zones["upstream"] & zones["downstream"]
     for name, mask in zones.items():
+        mask = mask & ~overlap
         entry = result["upstream_downstream_measurements"].setdefault(name, {})
         try:
             value, *_ = measure(indicator, pair, grid, mask)
@@ -345,12 +403,25 @@ def zonal(result, reaches, indicator, grid, pair):
             entry["inundation_width_m"] = {
                 side: value[side] * 10000 / reaches[name].length for side in ["before", "after"]
             }
+            entry["inundation_width_m"]["uncertainty_m"] = (
+                value["uncertainty"] * 10000 / reaches[name].length
+            )
+            entry["inundation_width_m"]["method"] = (
+                "Wetted area divided by mapped length. Width proxy only, not stage."
+            )
             entry["inundation_width_m"]["evidence_ids"] = value["evidence_ids"]
     if indicator == "water":
         row, baseline, follow_up = measure(indicator, pair, grid)
 
         def connected(water):
             corridor = grid.inside(reaches["upstream"].union(reaches["downstream"]).buffer(60))
+            if (
+                Point(reaches["upstream"].coords[-1]).distance(
+                    Point(reaches["downstream"].coords[-1])
+                )
+                <= 90
+            ):
+                return None
             labels, _ = label((water == 1) & corridor & grid.mask)
             ends = [
                 set(labels[grid.inside(Point(line.coords[-1]).buffer(45))]) - {0}

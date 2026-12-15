@@ -102,7 +102,7 @@ def run(payload):
         site_id = site["site_id"]
         key = "cache:" + digest(
             [
-                "v2.1",
+                "v2.2",
                 os.getenv("MAX_PIXELS"),
                 site,
                 options,

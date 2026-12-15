@@ -1,9 +1,8 @@
-
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.utils import simpleSplit
 from reportlab.pdfgen.canvas import Canvas
 
-pdf = Canvas("submission/method-note.pdf", pagesize=A4)
+pdf = Canvas("method-note.pdf", pagesize=A4)
 pdf.setTitle("GeoSense | Satellite change analysis")
 ink = "#192B30"
 teal = "#17665D"
@@ -28,13 +27,13 @@ def page(n, title, subtitle, sections):
         y -= 23
         for line in simpleSplit(body, "Helvetica", 11.5, 492):
             label(46, y, line, 11.5)
-            y -= 16.5
-        y -= 22
+            y -= 16
+        y -= 18
     if y < 30:
         raise ValueError((n, y))
     pdf.line(46, 55, 548, 55)
     label(46, 34, "Satellite change analysis     /     Proof of concept", 10)
-    label(423, 34, "14 December 2026", 10)
+    label(423, 34, "15 December 2026", 10)
     pdf.showPage()
 
 
@@ -53,7 +52,7 @@ page(
         ),
         (
             "Search and alignment",
-            "Microsoft Planetary Computer STAC searches intersect the study bounds. Compare a shared calendar month, favoring local summer for full years. Try up to three month pairs. Rank optical items by scene cloud cover, then item ID. Read signed COG windows, warp continuous bands bilinearly and categories by nearest neighbor. Mosaic same-day coverage, then take the pixel median across up to three dates per period by default.",
+            "Microsoft Planetary Computer STAC searches intersect the study bounds. Compare a shared calendar month, favoring local summer for full years. Retry matching months while time remains. Rank optical items by scene cloud cover, then item ID. Read signed COG windows, warp continuous bands bilinearly and categories by nearest neighbor. Mosaic same-day coverage, then take the pixel median across up to three dates per period by default.",
         ),
         (
             "Optical screening",
@@ -99,7 +98,7 @@ page(
     [
         (
             "Location evidence",
-            "Query OpenStreetMap waterway lines through Esri in Europe and Sandre ROE inventory points. A unique candidate within 150 m can anchor the analysis. Otherwise a requested location may support an exploratory reach. Optional Overpass snapshots can provide dated map context where access is permitted. Map edits and inventory updates alone cannot establish a physical removal.",
+            "Query OpenStreetMap waterway lines through Esri in Europe with Sandre ROE and Global Dam Watch candidates. A unique candidate within 150 m can anchor the analysis. Otherwise a requested location may support an exploratory reach. Optional Overpass snapshots can provide dated map context where access is permitted. Map edits and inventory updates alone cannot establish a physical removal.",
         ),
         (
             "Directed reaches",
@@ -111,7 +110,7 @@ page(
         ),
         (
             "Timing and review",
-            "Independently reviewed observations can bound a transition from the last old state to the first new state. No reviewed inventory shipped with the fixtures. Missing or conflicting support, small objects, unresolved flow, unmatched hydrology and fewer than three dates trigger review. High confidence requires complete support, at least 90% common coverage and changes beyond twice sensitivity. These bands have no ground-truth calibration.",
+            "Independently reviewed observations can bound a transition from the last old state to the first new state. Agency publication dates bound the Dove Cliff case. They do not date the works. Missing or conflicting support, small objects, unresolved flow, unmatched hydrology and fewer than three dates trigger review. High confidence requires complete support, at least 90% common coverage and changes beyond twice sensitivity. These bands have no ground-truth calibration.",
         ),
         (
             "Reproducibility",

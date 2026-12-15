@@ -205,6 +205,7 @@ class Provider:
             "services.sandre.eaufrance.fr",
             "earth-search.aws.element84.com",
             "services-eu1.arcgis.com",
+            "services8.arcgis.com",
             "planetarycomputer.microsoft.com",
             "archive-api.open-meteo.com",
             "overpass-api.de",

@@ -147,7 +147,7 @@ function River({ answer }: { answer: Answer }) {
     <>
       <p>
         {window?.earliest
-          ? window.earliest + " to " + window.latest
+          ? "Evidence dates from " + window.earliest + " to " + window.latest
           : window?.reason}
       </p>
       {["upstream", "downstream"].map((side) => (
@@ -228,7 +228,18 @@ export function Results({ answer }: { answer: Report }) {
                 <br />
                 {e.provider} · {e.capture_date}
                 <br />
-                {e.scene_or_item_id}
+                {e.role === "document publication" &&
+                e.scene_or_item_id.startsWith("https://www.gov.uk/") ? (
+                  <a
+                    href={e.scene_or_item_id}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Open source document (GOV.UK)
+                  </a>
+                ) : (
+                  e.scene_or_item_id
+                )}
                 <br />
                 {e.bands.join(", ")} · {e.licence} · {e.attribution}
               </p>

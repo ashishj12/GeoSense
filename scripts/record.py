@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 from playwright.sync_api import TimeoutError as BrowserTimeout
@@ -75,5 +74,5 @@ with sync_playwright() as pw:
     page.locator("article h2").first.evaluate("(el)=>el.scrollIntoView({behavior:'smooth'})")
     pause(7)
     ctx.close()
-    video.save_as(Path("submission/demo.webm"))
+    video.save_as(Path("demo.webm"))
     browser.close()

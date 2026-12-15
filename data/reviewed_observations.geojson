@@ -1,0 +1,64 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -1.6173600814237716,
+          52.84475899788975
+        ]
+      },
+      "properties": {
+        "category": "river_barrier_removal",
+        "object_id": "SK 25869 27541",
+        "reviewed": true,
+        "state": "Present",
+        "evidence": {
+          "provider": "Environment Agency",
+          "collection": "GOV.UK",
+          "scene_or_item_id": "https://www.gov.uk/government/publications/environment-agency-npswr021837-npswr021993-npswr030224-application-made-to-abstract-water-and-impound-water/environment-agency-npswr021837-npswr021993-npswr030224-application-made-to-abstract-water-and-impound-water",
+          "capture_date": "2019-04-26",
+          "bands": [
+            "Application 2, existing weir at SK 25869 27541"
+          ],
+          "role": "document publication",
+          "licence": "Open Government Licence v3.0",
+          "attribution": "\u00a9 Crown copyright",
+          "evidence_id": "7eca2219be730c5af0e0a70a"
+        }
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -1.6173600814237716,
+          52.84475899788975
+        ]
+      },
+      "properties": {
+        "category": "river_barrier_removal",
+        "object_id": "SK 25869 27541",
+        "reviewed": true,
+        "state": "Absent",
+        "evidence": {
+          "provider": "Environment Agency",
+          "collection": "GOV.UK",
+          "scene_or_item_id": "https://www.gov.uk/government/news/removal-of-dovecliff-weir-restores-river-health",
+          "capture_date": "2021-10-15",
+          "bands": [
+            "Environment Agency confirms completion of weir removal"
+          ],
+          "role": "document publication",
+          "licence": "Open Government Licence v3.0",
+          "attribution": "\u00a9 Crown copyright",
+          "evidence_id": "1598a860c075dd12c990536a"
+        },
+        "event": "removal_completed"
+      }
+    }
+  ]
+}

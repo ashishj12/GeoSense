@@ -71,7 +71,10 @@ def prepare_result(site, plan, question, evidence):
             )
     if kind == "presence":
         values["presence"] = {
-            "status": state if not undersized and window.get("earliest") else "Uncertain",
+            "status": state if not undersized else "Uncertain",
+            "event": window.get("event", "unresolved")
+            if state != "Uncertain" and not undersized
+            else "unresolved",
             "window": window,
             "evidence_ids": [e["evidence_id"] for e in evidence],
         }
@@ -98,7 +101,7 @@ def prepare_result(site, plan, question, evidence):
         invalid_periods = True
 
     if invalid_periods and kind == "presence":
-        values["presence"]["status"] = "Uncertain"
+        values["presence"].update(status="Uncertain", event="unresolved")
     return result, state, window, not invalid_periods and not undersized
 
 
@@ -148,7 +151,9 @@ def assess(result, plan, state, window, evidence, comparable):
             state, window, result, comparable, sparse
         )
         if result["barrier_status"] == "Uncertain":
-            notes.append("Physical removal, connected flow or impact cannot be confirmed.")
+            notes.append(
+                "The combined assessment of timing, connectivity and impact is inconclusive."
+            )
     low = (
         not rows
         or sparse
@@ -283,6 +288,8 @@ def analyse(site: dict, plan: AnalysisPlan, question: str, root: Path) -> dict:
     result, state, window, can_measure = prepare_result(site, plan, question, evidence)
     if can_measure:
         collect(provider, site, plan, result, evidence, root)
+        if plan.kind == "river_barrier_removal":
+            state = review.resolve_barrier(state, window, result, evidence)
     if result.get("connected_reaches"):
         zones = result["upstream_downstream_measurements"]
         if any(

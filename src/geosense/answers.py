@@ -13,17 +13,26 @@ def describe(result: dict, language: str) -> str:
             + result["barrier_status"]
             + "."
         )
+        physical = values.get("physical_barrier")
+        if physical:
+            lines.append(
+                f"Physical evidence supports {physical['event']} ({physical['status']})."
+                if physical["status"] != "Uncertain"
+                else "Physical state unresolved."
+            )
         window = result["removal_window"]
         if window.get("earliest"):
             lines.append(
-                f"Reviewed transition between {window['earliest']} and {window['latest']}."
+                f"Observations bracket the transition between {window['earliest']} and {window['latest']}."
             )
     if kind == "presence":
         lines.append("Object status " + values["presence"]["status"] + ".")
         window = values["presence"]["window"]
+        if values["presence"].get("event") in ("appearance", "disappearance"):
+            lines.append(values["presence"]["event"].capitalize() + " observed.")
         if window.get("earliest"):
             lines.append(
-                f"Reviewed transition between {window['earliest']} and {window['latest']}."
+                f"Observations bracket the transition between {window['earliest']} and {window['latest']}."
             )
     for indicator, row in values.items():
         if "before" not in row:

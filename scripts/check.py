@@ -1,6 +1,7 @@
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,7 +38,8 @@ def check():
     npm = "npm.cmd" if os.name == "nt" else "npm"
     run(*PYTHON, "ruff", "check", "--no-cache", *AUTHORED)
     run(*PYTHON, "ruff", "format", "--check", "--no-cache", *AUTHORED)
-    run(*PYTHON, "pytest", "-q")
+    with tempfile.TemporaryDirectory(prefix="geo-tests-") as temp:
+        run(*PYTHON, "pytest", "-q", "--basetemp", str(Path(temp) / "work"))
     run(
         sys.executable,
         "-B",

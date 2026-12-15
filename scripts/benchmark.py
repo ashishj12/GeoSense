@@ -12,7 +12,7 @@ from PIL import Image
 from shapely.geometry import shape
 
 from geosense.artifacts import atomic
-from geosense.contracts import validators
+from geosense.contracts import digest, validators
 from geosense.main import app
 
 
@@ -82,6 +82,17 @@ def verify_layers(directory, measurement):
             raise ValueError("Polygon area mismatch")
 
 
+def check_links(obj, refs):
+    if isinstance(obj, list):
+        for element in obj:
+            check_links(element, refs)
+    elif isinstance(obj, dict):
+        if not set(obj.get("evidence_ids", [])) <= refs:
+            raise ValueError("Unlinked supporting evidence")
+        for element in obj.values():
+            check_links(element, refs)
+
+
 def verify(rows, directory=Path("outputs")):
     questions = [
         json.loads(line)
@@ -98,9 +109,15 @@ def verify(rows, directory=Path("outputs")):
         if row["question"] != by_id[row["question_id"]]["question"]:
             raise ValueError("Wrong question text")
         validators["answer"].validate(row)
+        for record in row["evidence"]:
+            fields = {k: v for k, v in record.items() if k != "evidence_id"}
+            if record["evidence_id"] != digest(fields)[:24]:
+                raise ValueError("Evidence identifier mismatch")
         refs = {e["evidence_id"] for e in row["evidence"]}
         if len(refs) != len(row["evidence"]):
             raise ValueError("Duplicate evidence ID")
+
+        check_links(row, refs)
         for m in row["values"].values():
             if "before" not in m:
                 continue
@@ -130,6 +147,14 @@ def verify_outputs(directory=Path("outputs")):
         for line in (directory / "answers.jsonl").read_text(encoding="utf8").splitlines()
     ]
     verify(rows, directory)
+    linked = {
+        name
+        for row in rows
+        for value in row["values"].values()
+        for name in value.get("artifacts", {}).values()
+    }
+    if linked | {"answers.jsonl", "evidence.jsonl"} != {p.name for p in directory.iterdir()}:
+        raise ValueError("Missing or unreferenced benchmark files")
     refs = {e["evidence_id"]: e for row in rows for e in row["evidence"]}
     if refs != {
         e["evidence_id"]: e

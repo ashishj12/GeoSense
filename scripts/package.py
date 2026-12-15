@@ -1,8 +1,8 @@
-
 import hashlib
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -83,6 +83,7 @@ def package():
     git("bundle", "create", str(history), "HEAD")
     git("bundle", "verify", str(history))
     names = git("ls-files", "-z").decode().strip("\0").split("\0")
+    names = [name for name in names if name not in {"SUBMISSION.sha256", "history.bundle"}]
     with zipfile.ZipFile(
         target, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=7
     ) as archive:
@@ -118,7 +119,14 @@ def package():
         for name in archive.namelist():
             checked(name)
         archive.extractall(dest)
-    for line in (dest / "SUBMISSION.sha256").read_text().splitlines():
+    entries = (dest / "SUBMISSION.sha256").read_text().splitlines()
+    if sorted(line.split("  ", 1)[1] for line in entries) != sorted(
+        p.relative_to(dest).as_posix()
+        for p in dest.rglob("*")
+        if p.is_file() and p.name != "SUBMISSION.sha256"
+    ):
+        raise ValueError("Manifest coverage")
+    for line in entries:
         h, name = line.split("  ", 1)
         if checksum((dest / name).read_bytes()) != h:
             raise ValueError(name)
@@ -130,6 +138,8 @@ def package():
         "demo-video-link.txt",
         "challenge/evaluation/validate_submission.py",
         "data/development_questions.jsonl",
+        "data/reviewed_observations.geojson",
+        "data/development_sites.json",
         "schemas/answer.schema.json",
     ):
         if not (dest / name).is_file():
@@ -143,7 +153,34 @@ def package():
     )
     print(dest, flush=True)
     os.chdir(dest)
+    os.environ["PYTHONPATH"] = str(dest / "src")
+    subprocess.run([sys.executable, "-B", "scripts/benchmark.py"], check=True)
+    subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "challenge/evaluation/validate_submission.py",
+            "--submission",
+            "outputs/answers.jsonl",
+        ],
+        check=True,
+    )
     subprocess.run(["docker", "compose", "config", "--quiet"], check=True)
+
+    subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            "-m",
+            "pytest",
+            "-o",
+            "addopts=-p no:cacheprovider",
+            "--basetemp",
+            str(stage / "pytest"),
+            "-q",
+        ],
+        check=True,
+    )
 
 
 if __name__ == "__main__":

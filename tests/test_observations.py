@@ -1,4 +1,3 @@
-
 from unittest.mock import Mock
 
 import numpy as np
@@ -220,3 +219,39 @@ def test_observed_signal_uses_common_stretch(tmp_path):
             pixels = np.asarray(image)
             assert (pixels[grid.mask, 0] == expected).all()
             assert (pixels[~grid.mask, 3] == 0).all()
+
+
+def test_fourth_seasonal_pair_is_usable(monkeypatch):
+    from geosense import observations as obs
+    from geosense.geometry import resolve
+    from geosense.planning import period
+    from geosense.provider import Provider
+
+    site = resolve({"location": [46, 8], "question": "Water?"}, None)
+    provider = Provider(site)
+    periods = {"before": period(2019), "after": period(2022)}
+
+    def search(collection, window):
+        if window["start"][5:7] != "05":
+            return []
+        return [{"properties": {"datetime": window["start"]}}]
+
+    monkeypatch.setattr(provider, "search", search)
+    monkeypatch.setattr(obs, "mosaic", lambda *args: ({"green": np.ones((1, 1))}, []))
+    _, pair = obs.observations(provider, site, periods, ["water"], obs.S2)
+    assert all(pair)
+
+
+@pytest.mark.parametrize(
+    "text,kind,indicator",
+    [
+        ("Inondation en 2018 et 2021", "change", "flood"),
+        ("Wurde das Wehr entfernt?", "river_barrier_removal", "water"),
+        ("Cambios en la presa desde 2020", "river_barrier_removal", "flood"),
+    ],
+)
+def test_multilingual_intent(text, kind, indicator):
+    from geosense.planning import plan
+
+    result = plan({"question": text}, {})
+    assert result.kind == kind and indicator in result.indicators

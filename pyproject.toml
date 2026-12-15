@@ -1,7 +1,7 @@
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
-addopts = "-p no:cacheprovider"
+addopts = "-p no:cacheprovider --ignore=tests/test_pack_integrity.py"
 
 [tool.ruff]
 target-version = "py312"

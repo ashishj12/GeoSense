@@ -19,6 +19,8 @@ def lookup(site, kind, periods, ev, notes):
         return "Uncertain", unknown
     ids = set()
     states = []
+    events = {}
+    locations = {}
     center = project(shape(site["location"]).centroid, 4326, site["crs"])
     for f in read(INVENTORY)["features"]:
         attrs = f["properties"]
@@ -34,9 +36,11 @@ def lookup(site, kind, periods, ev, notes):
             continue
         if attrs["state"] not in ("Present", "Absent") or attrs.get("reviewed") is not True:
             continue
+        locations[e["evidence_id"]] = list(shape(f["geometry"]).centroid.coords[0])
+        events[e["evidence_id"]] = attrs.get("event")
         ev.append(e)
         ids.add(attrs["object_id"])
-        states.append((e["capture_date"], attrs["state"], e["evidence_id"]))
+        states.append((e["capture_date"][:10], attrs["state"], e["evidence_id"]))
     if len(ids) > 1:
         notes.append("Multiple reviewed objects match the location.")
         return "Uncertain", unknown
@@ -48,12 +52,81 @@ def lookup(site, kind, periods, ev, notes):
     state, window = transition(states)
     if state == "Uncertain":
         notes.append("Conflicting sources for object state.")
-    if not window["earliest"]:
-        notes.append("No bracketed change in reviewed observations.")
+        return state, window
+    window["observed_on"] = max(day for day, _, _ in states)
+    window["object_id"] = next(iter(ids))
+    window["location"] = locations[max(states)[2]]
+    window["sources"] = [ref for _, _, ref in sorted(states)]
+    if window["earliest"]:
+        completion = events[window["evidence_ids"][-1]] == "removal_completed"
+        if state == "Present":
+            window["event"] = "appearance"
+        else:
+            window["event"] = "removal" if completion else "disappearance"
+    else:
+        window["event"] = "presence" if state == "Present" else "absence"
+        if window["observed_on"] < periods["after"]["start"]:
+            notes.append("No follow-up observation of the object.")
+            state = "Uncertain"
     return state, window
 
 
+def resolve_barrier(state: str, window: dict, result: dict, evidence: list) -> str:
+    """Reconcile assertions about one object. Edit dates never date works."""
+    refs = {item["evidence_id"]: item for item in evidence}
+    sources = list(window.get("sources", []))
+    inventory = window.get("inventory", [])
+    history = window.get("map_history", {})
+    period = result["periods"]["after"]
+    assertions = []
+    if len(inventory) == 1 and not window.get("ambiguous"):
+        row = inventory[0]
+        label = (row.get("recorded_state") or "").casefold()
+        status = {
+            "en service": "Present",
+            "existant": "Present",
+            "détruit entièrement": "Absent",
+            "démantelé": "Absent",
+        }.get(label)
+        if status:
+            assertions.append((status, row["evidence_ids"][0]))
+    if history.get("mapped_status") in ("Present", "Absent"):
+        assertions.append((history["mapped_status"], history["latest_ref"]))
+    current = [
+        (status, ref)
+        for status, ref in assertions
+        if max(period["start"], window.get("observed_on", ""))
+        <= refs[ref]["capture_date"][:10]
+        <= period["end"]
+    ]
+    if not sources and not current:
+        return "Uncertain"
+    statuses = {status for status, _ in current}
+    if state != "Uncertain":
+        statuses.add(state)
+    event = window.get("event", "unresolved")
+    if len(statuses) > 1 or any(
+        text in note
+        for note in result["caveats"]
+        for text in ("Conflicting", "Multiple", "repeated evidence")
+    ):
+        result["caveats"].append("Conflicting or ambiguous barrier records require review.")
+        state, event = "Uncertain", "unresolved"
+    elif not sources and len(current) == 2:
+        state = current[0][0]
+        event = "presence" if state == "Present" else "absence"
+    result["values"]["physical_barrier"] = {
+        "status": state,
+        "event": event if state != "Uncertain" else "unresolved",
+        "basis": "reviewed observations" if sources else "inventory and map comparison",
+        "evidence_ids": sources + [ref for _, ref in current],
+    }
+    return state
+
+
 def river_decision(state, window, result, hydro, sparse):
+    if window.get("event") not in (None, "removal"):
+        return "Uncertain"
     reaches = result["upstream_downstream_measurements"]
     path = reaches.get("water_path", {})
     if not all(

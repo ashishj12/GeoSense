@@ -53,7 +53,7 @@ flowchart LR
 ```
 
 1. [Geometry](src/geosense/geometry.py) projects the area into local UTM. [Planning](src/geosense/planning.py) interprets the question using rules. Explicit dates take precedence.
-2. [Observations](src/geosense/observations.py) selects up to three matching month pairs, favoring local summer for full years. It masks poor observations, mosaics tiles by acquisition day and takes per-pixel medians. Sentinel-2 uses 20 m grids. Landsat and radar use 30 m.
+2. [Observations](src/geosense/observations.py) tries each matching calendar month until both periods have usable observations or the time budget runs low, favoring local summer for full years. It masks poor observations, mosaics tiles by acquisition day and takes per-pixel medians. Sentinel-2 uses 20 m grids. Landsat and radar use 30 m.
 3. [Analysis](src/geosense/analysis.py) measures common valid pixels and converts projected area to hectares. [Service](src/geosense/service.py) combines measurements with rainfall, confidence and traceable source records.
 
 | Indicator | Method using D(a,b) = (a − b) / (a + b) |
@@ -67,7 +67,7 @@ flowchart LR
 
 The [method note](method-note.pdf) gives quality masks, thresholds and failure cases. Sensitivity uses scene spread, threshold shifts and spatial variability. Confidence bands are heuristic. Missing observations, sparse dates or incompatible hydrology trigger review.
 
-[River analysis](src/geosense/river.py) queries mapped European waterways and Sandre records, directs channels using DEM elevation, stops at ambiguous junctions and compares 60 m corridors on each side. Wetted width is a proxy. A water path requires connected pixels. Neither inventory edits nor changing water area establish physical removal. Independently reviewed observations may be supplied in `data/reviewed_observations.geojson` following [review.py](src/geosense/review.py). Neither supplied river question established a removal date or causal effect.
+[River analysis](src/geosense/river.py) queries mapped European waterways and Sandre records and Global Dam Watch points, directs channels using DEM elevation, stops at ambiguous junctions and compares 60 m corridors on each side. Wetted width is a proxy. A water path requires connected pixels. Neither inventory edits nor changing water area establish physical removal. The [reviewed inventory](data/reviewed_observations.geojson) links an existing weir in a permit application to a later completion notice. For a reproducible example, ask "Was a weir removed between 2018 and 2023?" at 52.844759, -1.617360. Read values.physical_barrier separately from barrier_status. The first reports the documented event. The second also requires comparable water and radar observations, timing, directed reaches and water-path support. The documentary dates bound the event without identifying a work day. A map deletion alone proves nothing. Neither supplied river question established a removal date or causal effect.
 
 ## Configuration and operations
 
@@ -81,11 +81,37 @@ Live requests disclose public study bounds and dates to providers. [Source terms
 | ANALYSIS_TIMEOUT_SECONDS | 150 | Provider work budget. In-flight reads can run longer. |
 | CACHE_DIR | .local or /store in Docker | SQLite and derived files |
 
-The server admits two analyses at a time. Eligible change results expire after 15 minutes. On one constrained Docker run an unseen vegetation request took 67.906 s cold and 0.063 s cached. Network conditions vary. If requests time out, reduce the area or choose shorter matching seasons. Check `docker compose logs api` for startup failures. Stop with `docker compose down`. The named volume retains results and artifacts. Monitor disk usage.
+Keep the viewer on loopback. No authentication or per-user data isolation is provided. Do not put credentials in questions or locations. Provider calls use restricted HTTPS hosts and temporary signing tokens. Cache storage is local and unencrypted. Check the [security review](docs/SECURITY_REVIEW.md) before deployment.
+
+English, Spanish, French and German keywords can select indicators and river questions. Spanish output is partial. Other languages fall back to English. Use explicit ISO dates and indicator names for ambiguous requests.
+
+The server admits two analyses at a time. Eligible change results expire after 15 minutes. On one constrained Docker run an unseen vegetation request took 34.75 s cold and 0.062 s cached. Network conditions vary. If requests time out, reduce the area or choose shorter matching seasons. Check `docker compose logs api` for startup failures. Stop with `docker compose down`. The named volume retains results and artifacts. Monitor disk usage.
 
 ## Development and release
 
-Use Python 3.12 in an activated environment outside the repository and Node 24. The TypeScript build produces the static viewer that FastAPI serves. Run these commands from the root.
+Use Python 3.12, Node 24 with npm and Git. Create a virtual environment outside the checkout. Run these commands from the repository root.
+
+**Windows PowerShell**
+
+~~~powershell
+py -3.12 -m venv ..\geosense-env
+..\geosense-env\Scripts\Activate.ps1
+$env:PYTHONPATH = 'src'
+~~~
+
+If PowerShell blocks npm.ps1, use npm.cmd for the commands below.
+
+**Linux**
+
+~~~sh
+python3.12 -m venv ../geosense-env
+. ../geosense-env/bin/activate
+export PYTHONPATH=src
+~~~
+
+**Build and run on either platform**
+
+ The TypeScript build produces the static viewer that FastAPI serves. Run these commands from the root.
 
 ```sh
 python -m pip install -r requirements/dev.txt
@@ -103,14 +129,16 @@ python -B scripts/benchmark.py --refresh --directory .local/candidate
 python -B scripts/package.py
 ```
 
+For an ordinary checkout, python -m pytest runs the development suite. Its scope excludes the organizer archive test, which recursively rejects even local bytecode. The packaging script runs the full suite with bytecode disabled in the extracted archive, alongside the original validator, artifact checks and Compose configuration check. A clean commit is needed because the archive includes HEAD history. Restore it with git clone history.bundle restored from the extracted directory.
+
 The first command checks saved outputs. The second queries providers into a separate directory. Inspect the evidence before promoting a candidate. Run the [security checks](docs/SECURITY_COMMANDS.md) and the test suite before packaging a clean commit. The ZIP includes a checksum manifest and Git bundle.
 
 | Path | Contents |
 | --- | --- |
 | src/geosense, frontend/src | Python API, science and React viewer |
-| data, schemas, examples, challenge | Official inputs, contracts, examples and reference materials |
+| data, schemas, examples, challenge | Official inputs, reviewed records, contracts, examples and reference materials |
 | tests, scripts, requirements | Automated checks, release tools and pinned dependencies |
-| outputs, submission | Saved measurements, evidence, media and method note. Media move to the ZIP root. |
+| outputs | Saved measurements, evidence and derived layers. The recording and method note live at the root. |
 | docs | Source terms, library inventory and security guidance |
 
 See the [technical audit](PROJECT_AUDIT.md) for the 68 checks, benchmark gaps and remaining limitations.
